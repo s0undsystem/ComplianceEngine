@@ -1,0 +1,641 @@
+# NOTE: this inventory is an EXAMPLE estate. Site names, in-house application
+# names and the notes describing past assessments are illustrative; replace the
+# entries with the systems your own organisation runs. See "Making this yours"
+# in the README.
+#
+# Source systems - the controlled vocabulary behind a control node's `sources`.
+#
+# Files in this directory are SYSTEM records, not control nodes and not edges.
+# A node's `sources[].system` must resolve to an id here or `validate` fails,
+# which is the point: naming a source is a reference, never free text.
+#
+# STATUS. `confirmed` means the 2025 assessment shows this system actually
+# serving PCI evidence - a named artifact filed against a procedure, or a
+# comment saying so in prose. `candidate` means it is inferred and nobody has
+# checked. The basis is recorded in each `note`, so a wrong entry is visible
+# rather than buried. See `docs/connectors/inventory.md` for the full workings.
+#
+# `technology` is the join to a node's `technology`: matching slugs PROPOSE
+# this system as a source for that control. It is sparse in the graph, so it
+# proposes little - `match` does the real work.
+#
+# `match` holds the substrings that identify this system in third-party text.
+# Keep these PRODUCT-SPECIFIC. A generic word here asserts a source that may
+# not exist, which is worse than leaving a control unsourced. `ise` matched
+# "otherwise" and "raise" 39 times before it was bounded; two-letter and
+# dictionary-word terms do not belong here.
+#
+# `collectable` is how evidence can be pulled; `access` is what must be
+# obtained first. `access: none` means it can be built today, and that is what
+# the build order sorts on.
+systems:
+
+  # ---- collectable today, nothing to obtain ---------------------------
+  - id: github
+    name: GitHub
+    kind: application
+    technology: [secure-development, change-management]
+    match: ["pull request", pull-request, "secret scan", secret-scan,
+            "secret scanning", "branch protection", github, "2-person approval"]
+    collectable: api
+    access: none
+    owner: Web & Mobile
+    status: confirmed
+    note: >-
+      Two-person pull request approval evidences 6.2.3.1.a and 6.5.1.b, and
+      secret scanning results were filed for 8.6.2.b against six repositories.
+      Branch protection proves the rule is enforced rather than observed once.
+
+  - id: ssl-labs
+    name: Qualys SSL Labs
+    kind: scanning
+    technology: []
+    match: [ssl_server_test, "ssl labs", ssllabs, "certificate inventory"]
+    collectable: api
+    access: none
+    owner: Web & Mobile
+    status: confirmed
+    note: >-
+      Eight `*_ssl_server_test_*.pdf` reports on 6.5.2, plus the certificate
+      inventory on 4.2.1.1.b. The analyze API is public and needs no key.
+
+  # ---- one team, no cloud dependency ----------------------------------
+  - id: palo-alto-ngfw
+    name: Palo Alto next-generation firewall
+    kind: network
+    technology: [nsc, ids-ips]
+    match: ["palo alto", paloalto, pan-os, panorama, security_rulebase,
+            nat_rulebase, export_policies_, export_objects_security,
+            anti-spyware, wildfire, antispoofing, ngfw-administration]
+    collector: panos-security-policy
+    collectable: api
+    access: >-
+      Network team - Superuser (read-only) admin authenticated by RADIUS, direct
+      to the six CDE firewalls (not Panorama), 120-minute API key lifetime, and
+      the collector's source IP on the management allowlist
+    owner: Network
+    ticket:
+      tracker: servicenow
+      to: Network
+      status: in-progress
+      note: >-
+        Account and RADIUS done, management IPs received. Waiting on the source
+        IP allowlist (dev workstation now, permanent host later).
+    status: confirmed
+    note: >-
+      The largest confirmed cluster - 13 procedures across Requirements 1, 7
+      and 11. Six firewalls in three HA pairs: SiteA-CDE, SiteB-CDE and
+      SiteC-CDE. The 2025 evidence came from Site A and Site C only;
+      Site B sits in the same CDE device group and is collected too.
+      Note on 11.5.1: the profile exports filed there in 2025 were licensing
+      and rule examples; the thread says IDS/IPS is Defender, with alerting
+      from Sentinel, so those procedures belong to microsoft-defender and
+      azure-monitor rather than here.
+
+  - id: cortex
+    name: Palo Alto Cortex XDR
+    kind: endpoint
+    technology: [anti-malware, ids-ips, fim]
+    match: [cortex, "xdr", scanningprofile, malwareprotection, "unit 42"]
+    collectable: none
+    access: none
+    owner: Cybersecurity
+    status: retired
+    note: >-
+      Served effectively all of Requirement 5 in the 2025 assessment - 13
+      procedures, every one a console screenshot. No longer in use as of the
+      2026 cycle; Microsoft Defender for Endpoint has taken its place. Kept so
+      the 2025 pointers still resolve to a named system.
+
+  - id: windows-ad
+    name: Windows Active Directory and Group Policy
+    kind: identity
+    technology: [access-control]
+    match: [localadminpolicies, winevidence, "windows configuration",
+            basicbuild, "group policy", gpo-report, denyinteractivelogon]
+    collectable: api
+    access: >-
+      Server team - the existing svc-ce-readonly AD account needs only
+      default read (Authenticated Users can read LDAP and GPOs), plus a
+      domain-joined host to run from: the self-hosted runner. No new
+      account, no new permission; confirm nothing strips default read.
+    owner: Server
+    status: confirmed
+    ticket:
+      tracker: servicenow
+      to: Server
+      status: drafted
+      note: Confirm svc-ce-readonly can read LDAP and GPOs; runner host on the domain
+    note: >-
+      11 procedures across Requirements 1, 2 and 8. On-premises AD, not
+      Entra: the Microsoft Graph ask does not reach it. Group policy via
+      Get-GPOReport and group membership via LDAP from the runner.
+
+  - id: aruba-wireless
+    name: Aruba wireless and ClearPass
+    kind: network
+    technology: [wireless, access-control]
+    match: [aruba, clearpass, arubaos, "rogue report", weeklyrogue,
+            "rogue activity", wips]
+    collectable: api
+    access: >-
+      Network team - Aruba Central API Gateway application with the read scope only; client id and secret to Secret Server. See docs/connectors/network.md
+    owner: Network
+    ticket:
+      tracker: servicenow
+      to: Network
+      status: drafted
+      note: Aruba Central API application, read scope; see docs/connectors/network.md
+    status: confirmed
+    note: >-
+      Weekly rogue AP reports for 11.2.1.c arrive as uuid-named CSVs, so a
+      schedule already produces them. ClearPass AAA and enforcement policy
+      exports serve 7.3.1.a.
+
+  - id: cisco-network
+    name: Cisco switching and routing
+    kind: network
+    technology: [nsc]
+    match: [cisco, ios-xe, nx-os, nexus, catalyst, cat9300, cat9400]
+    collectable: export
+    access: >-
+      Declined 13 Oct 2026 (Network team): Catalyst Center has no granular API access control, so no read-only API user. Evidence stays a manual export: sanitized switch configs on request as in 2025, and the weekly rogue AP report emailed to security@example.org. Network will add a sanitized PCI config export to its NetDevOps scripting backlog; revisit then.
+    owner: Network
+    ticket:
+      tracker: servicenow
+      to: Network
+      status: denied
+      note: Catalyst Center API access declined (no granular RBAC); configs stay a manual export, rogue report by email, NetDevOps script later
+    status: confirmed
+    note: >-
+      Config guides and an IOS version report. An earlier Asana thread noted
+      "there are no rulesets on the switches and routers", so its role in NSC
+      evidence is narrower than the firewall's.
+
+  # ---- blocked on the Entra consent already in flight ------------------
+  - id: azure-monitor
+    name: Azure Log Analytics and Sentinel
+    kind: logging
+    technology: [audit-log, fim]
+    match: ["log analytics", loganalytics, sentinel, alertrules,
+            configurationchange, filecontentchecksum, filesystempath,
+            configchangetype, "data export"]
+    collectable: api
+    access: >-
+      Cloud - Azure RBAC on the CDE workspace: Log Analytics Reader (tables,
+      exports, the ConfigurationChange query) and Microsoft Sentinel Reader
+      (analytics rules, incidents). See docs/connectors/microsoft.md
+    owner: Cloud
+    ticket:
+      tracker: servicenow
+      to: Cloud
+      status: open
+      note: One Microsoft ask covering Graph and Azure RBAC, see docs/connectors/microsoft.md (Log Analytics Reader, Microsoft Sentinel Reader)
+    status: confirmed
+    note: >-
+      Requirement 10 almost in full, and 11.5.2 as well - the FIM comments
+      carry ConfigurationChange and FileContentChecksum, which are Change
+      Tracking columns in the same workspace. Specced in
+      docs/connectors/azure-log-analytics.md.
+
+  - id: azure
+    name: Microsoft Azure
+    kind: cloud
+    technology: [nsc, access-control, data-discovery, waf]
+    match: [azure, entra, "resource graph", "network security group",
+            "azure firewall", "front door"]
+    collector: azure-resource-graph
+    collectable: api
+    access: >-
+      Cloud - Azure RBAC: Reader at the CDE management group, which bounds
+      everything Resource Graph can return, plus Key Vault Reader on the
+      vault holding the CDE key-encrypting key (key metadata is data-plane
+      and Reader cannot see it). See docs/connectors/microsoft.md
+    owner: Cloud
+    ticket:
+      tracker: servicenow
+      to: Cloud
+      status: open
+      note: One Microsoft ask covering Graph and Azure RBAC, see docs/connectors/microsoft.md (Reader at the CDE management group, Key Vault Reader)
+    status: confirmed
+    note: >-
+      Configuration inventory via Resource Graph. Distinct from azure-monitor,
+      which is the workspace and needs different roles. See
+      docs/connectors/azure.md for why these are four connectors, not one.
+
+  - id: azure-front-door
+    name: Azure Front Door and WAF
+    kind: cloud
+    technology: [waf, nsc]
+    match: ["front door", "azure front door", " afd ", afd-, waf policy]
+    collectable: api
+    access: >-
+      Cloud - Azure RBAC Reader, covered by the management-group assignment
+      requested for `azure`. See docs/connectors/microsoft.md
+    owner: Cloud
+    ticket:
+      tracker: servicenow
+      to: Cloud
+      status: open
+      note: Covered by the management-group Reader in the Microsoft ask
+    status: confirmed
+    note: >-
+      Found by reading the threads behind unattributed screenshots, not from
+      any filename. 4.1.1.d carries ten of them and the comment "would screen
+      shot(s) of our AFD stuff config work for this?"; 6.4.2 carries seven
+      more, and it is the public-facing-application WAF. Kept separate from
+      `azure` because docs/connectors/azure.md records that the 6.4.2 WAF
+      artifact came from a Dev subscription - if the in-scope production WAF
+      is a different policy, that evidence does not prove the control.
+
+  - id: intune
+    name: Microsoft Intune
+    kind: endpoint
+    technology: []
+    match: [intune, "endpoint manager", "security baseline"]
+    collectable: api
+    access: >-
+      Cloud - Microsoft Graph application permissions
+      DeviceManagementConfiguration.Read.All (baselines, AV policy) and
+      DeviceManagementManagedDevices.Read.All (devices). See
+      docs/connectors/microsoft.md
+    owner: Service Excellence Operations
+    ticket:
+      tracker: servicenow
+      to: Cloud
+      status: open
+      note: Covered by the Microsoft ask (DeviceManagementConfiguration.Read.All, DeviceManagementManagedDevices.Read.All)
+    status: confirmed
+    note: >-
+      "Win - Security Baseline - Microsoft Intune admin center.pdf" was filed
+      against 2.2.1.a and 2.2.6.a. Rides the same Graph consent conversation
+      as the rest of the Microsoft estate.
+
+  # ---- one team each, not yet asked -----------------------------------
+  - id: servicenow
+    name: ServiceNow
+    kind: process
+    technology: [change-management]
+    match: [servicenow, "service now", inc0, chg0, ritm, "change request"]
+    collectable: api
+    access: Service Excellence Operations - Table API read-only account
+    owner: Service Excellence Operations
+    ticket:
+      tracker: servicenow
+      to: Service Excellence Operations
+      status: open
+      note: Table API account with itil, snc_read_only and web_service_access_only
+    status: confirmed
+    note: >-
+      Change and incident records across 6.5.1.b, 6.5.2, 7.2.1, 8.2.5.a and
+      8.2.6. Every QSA board already carries a ServiceNow Ticket field, so the
+      join to a procedure exists.
+
+  - id: vmware
+    name: VMware vSphere and vCenter
+    kind: application
+    technology: []
+    match: [vcenter, esxi, vmware, vsphere, hypervisor]
+    collectable: api
+    access: Server team - vCenter read-only session credentials
+    owner: Server
+    status: confirmed
+    note: >-
+      SSH-disabled and session-timeout evidence on 2.2.1.c, ESXi build
+      inventory on 6.3.3.b. Also the time-sync clients for 10.6.1.
+
+  - id: fortra-vm
+    name: Fortra Vulnerability Management
+    kind: scanning
+    technology: [vuln-scan]
+    match: [fortra, svcfortra, frontline]
+    collector: fortra-internal-scans
+    collectable: api
+    access: Cybersecurity - Fortra VM read-only API key (received 24 Sep 2026)
+    owner: Cybersecurity
+    ticket:
+      tracker: servicenow
+      to: Cybersecurity
+      status: approved
+      note: Read-only Fortra VM API key issued
+    status: confirmed
+    note: >-
+      Named once, in a comment on 11.3.1.2.c - "the svcFortra account does not
+      have the ability to login interactively". That makes it the internal
+      vulnerability scanner and puts it across 11.3.x, which is currently
+      unmapped. Confirm its true reach before sequencing.
+
+  - id: source-defense
+    name: Source Defense
+    kind: application
+    technology: []
+    match: ["source defense", sourcedefense]
+    collectable: api
+    access: Web & Mobile - Source Defense API credentials
+    owner: Web & Mobile
+    status: confirmed
+    note: >-
+      Client-side script inventory and integrity - 6.4.3 and 11.6.1, both
+      mandatory in v4. Only one named artifact, but the thirteen unlabelled
+      screenshots on 11.6.1.a/b/d are almost certainly its console.
+
+  - id: calabrio
+    name: Calabrio ONE
+    kind: application
+    technology: [access-control, key-management]
+    match: [calabrio, callabrio, collabrio, ucs721]
+    collectable: api
+    access: Unified Communications - Calabrio API credentials
+    owner: Unified Communications
+    status: confirmed
+    ticket:
+      tracker: servicenow
+      to: Unified Communications
+      status: closed
+      note: Deferred; not pursued in the 2026 cycle
+    note: >-
+      Call recording. Access control model on 7.2.1 and 8.2.4, recording
+      encryption procedure on 3.6.1.2. Deferred for 2026 (28 Sep 2026);
+      evidence stays manual this cycle.
+
+  - id: envoy
+    name: Envoy visitor management
+    kind: physical
+    technology: [physical-badging]
+    match: [envoy]
+    collectable: api
+    access: >-
+      Safety - a read-only Envoy API token scoped to the CDE locations
+      (entries and invites read)
+    owner: Safety
+    ticket:
+      tracker: servicenow
+      to: Safety
+      status: open
+      note: Read-only Envoy API token scoped to the CDE locations
+    status: confirmed
+    note: >-
+      Visitor logs for 9.3.4.a and 9.3.4.c. Confirmed in a comment - "the logs
+      are stored in Envoy, which is a cloud based system... we have the option
+      to export any information needed".
+
+  - id: secret-server
+    name: Delinea Secret Server
+    kind: identity
+    technology: [access-control, key-management]
+    match: ["secret server", secretserver, delinea]
+    collectable: api
+    access: Cybersecurity - Secret Server API credentials
+    owner: Cybersecurity
+    status: confirmed
+    note: >-
+      Where credentials live, per comments on 2.2.2.c, 3.6.1.4 and 10.6.3.a.
+      One comment says it "may be replaced" - confirm before building.
+
+  - id: dna-fusion
+    name: Open Options DNA Fusion
+    kind: physical
+    technology: [physical-badging]
+    match: ["dna fusion", dnafusion]
+    collectable: export
+    access: Safety - on-premise, likely a database read rather than an API
+    owner: Safety
+    status: confirmed
+    note: >-
+      Physical access control. Admin profile on 2.2.2.d. Lowest priority -
+      Requirement 9 has six attachments in total.
+
+  - id: spectracom
+    name: Spectracom NetClock
+    kind: network
+    technology: [time-sync]
+    match: [spectracom, netclock]
+    collectable: manual
+    access: Network team
+    owner: Network
+    status: confirmed
+    note: >-
+      GNSS time source that the ESXi hosts and Windows DCs sync from. An
+      appliance with a thin API; the time-sync evidence for 10.6.x is more
+      easily collected from the clients than from the clock.
+
+  # ---- confirmed as evidence, product not yet identified ---------------
+  - id: macos-mdm
+    name: macOS device management
+    kind: endpoint
+    technology: []
+    match: ["macos configuration", "macos local admin", plist]
+    collectable: api
+    access: >-
+      Cloud - covered by the Microsoft ask: Intune manages macOS, and
+      DeviceManagementConfiguration.Read.All plus
+      DeviceManagementManagedDevices.Read.All return macOS profiles and
+      devices the same as Windows.
+    owner: Service Excellence Operations
+    status: confirmed
+    ticket:
+      tracker: servicenow
+      to: Cloud
+      status: open
+      note: Covered by the Microsoft ask (Intune permissions); macOS is Intune-managed
+    note: >-
+      9 procedures across Requirements 1 and 2. Confirmed 28 Sep 2026: macOS
+      is managed by Intune, so this rides the intune collector.
+
+  - id: phishing-sim
+    name: Phishing simulation platform
+    kind: process
+    technology: []
+    match: []
+    collectable: api
+    access: Cybersecurity - covered by the Mimecast API ask (Awareness Training)
+    owner: Cybersecurity
+    status: confirmed
+    ticket:
+      tracker: servicenow
+      to: Cybersecurity
+      status: open
+      note: Covered by the Mimecast ticket; phishing simulation is Mimecast Awareness Training
+    note: >-
+      24 campaign screenshots on 12.6.2, 12.6.3 and 12.6.3.1, named for the
+      campaigns rather than the tool. Confirmed 28 Sep 2026: phishing runs
+      through Mimecast, so this rides the mimecast collector. `match` is
+      deliberately empty
+      would assert a source that may not exist.
+
+  - id: mimecast
+    name: Mimecast
+    kind: application
+    technology: []
+    match: [mimecast]
+    collectable: api
+    access: Cybersecurity - Mimecast API credentials
+    owner: Cybersecurity
+    ticket:
+      tracker: servicenow
+      to: Cybersecurity
+      status: open
+      note: Read-only Mimecast API application
+    status: confirmed
+    note: >-
+      Email security configuration was requested for 5.4.1, and 6.2.2.b
+      records DevSecOps training completed through Mimecast. Possibly also the
+      phishing simulation platform.
+
+  - id: ivanti
+    name: Ivanti Security Controls
+    kind: endpoint
+    technology: [patch-management]
+    match: ["ivanti", "security controls", svcisc, patchevidence]
+    collectable: api
+    access: >-
+      Service Excellence Operations - read-only access to the Ivanti Security
+      Controls console REST API (on-premises; Windows authentication, so the
+      existing svc-ce-readonly AD account can likely be given a read-only
+      console role)
+    owner: Service Excellence Operations
+    status: confirmed
+    ticket:
+      tracker: servicenow
+      to: Service Excellence Operations
+      status: drafted
+      note: Read-only Ivanti Security Controls API access for patch status of the CDE sample
+    note: >-
+      Ivanti Security Controls is the patch management platform. 2025
+      evidence for 6.3.3 was PatchEvidenceWorkstations.zip, "attached report
+      from Ivanti Security Controls", plus the svcISC service account on
+      8.2.2 and 8.6.1. On-premises console, so it runs from inside the
+      network like the firewalls.
+
+  - id: internal-apps
+    name: In-house applications
+    kind: application
+    technology: [secure-development, data-discovery]
+    match: [giftportal, donorhub, myaccount, "payment portal", paymentportal,
+            lockbox, donationservice, datavault]
+    collectable: export
+    access: Web & Mobile
+    owner: Web & Mobile
+    status: confirmed
+    note: >-
+      GiftPortal, DonorHub, MyAccount, PaymentPortal, LockBox,
+      DonationService and DataVault - 10 procedures across Requirements 1, 3,
+      6, 7 and 8. The six `*.Inventory.md` files on 6.3.2 look generated; if
+      they come from the repositories, GitHub collects them.
+
+  - id: salesforce
+    name: Salesforce
+    kind: application
+    technology: [access-control, data-discovery]
+    match: [salesforce]
+    collectable: api
+    access: >-
+      SalesForce team - an API-only integration user (Salesforce Integration
+      licence, Minimum Access profile) with View Setup and Configuration,
+      Monitor Login History and View All Users, plus a Connected App on the
+      JWT bearer flow. See docs/connectors/salesforce.md
+    owner: SalesForce
+    ticket:
+      tracker: servicenow
+      to: SalesForce
+      status: open
+      note: API-only integration user plus a Connected App on the JWT bearer flow; public certificate is in certs/
+    status: confirmed
+    note: >-
+      29 mentions across Requirements 4, 7 and 8, and every 2025 artifact was
+      a Word document describing a setting the API returns. Stays in scope
+      after the GiveFlow move (29 Sep 2026): GiveFlow syncs opportunity and
+      contact data only, but cards are still keyed directly into Salesforce
+      in rare cases, so it remains a system that handles account data. Health Check gives
+      the security settings against Salesforce's baseline; LoginHistory gives
+      the TLS protocol and cipher of every session, which is the 4.2.1.c
+      "packet capture" ask answered for the whole population.
+
+  - id: microsoft-defender
+    name: Microsoft Defender for Endpoint
+    kind: endpoint
+    technology: [anti-malware, ids-ips, fim]
+    match: [defender, "microsoft atp", "defender for endpoint", mde, "m defender"]
+    collectable: api
+    access: >-
+      Cloud - Microsoft Graph application permissions
+      DeviceManagementManagedDevices.Read.All, DeviceManagementConfiguration.Read.All
+      and ThreatHunting.Read.All (see docs/connectors/microsoft.md)
+    owner: Cybersecurity
+    ticket:
+      tracker: servicenow
+      to: Cloud
+      status: open
+      note: Covered by the Microsoft ask (ThreatHunting.Read.All plus the Intune device permissions)
+    status: confirmed
+    note: >-
+      Replaces Cortex XDR for Requirement 5 from the 2026 cycle, and holds
+      11.5.1 as well: the 2025 thread says "IDS/IPS: no firewall IDS/IPS
+      configured, using M Defender only", with alerting from Sentinel. Device
+      anti-malware state comes through Intune on Graph (windowsProtectionState:
+      real-time protection, signature currency, last scan, tamper protection)
+      and onboarding coverage and detections through Graph advanced hunting.
+      The Defender for Endpoint API itself is not used: its hunting endpoint
+      began retirement in January 2026 in favour of the Graph security API.
+
+  # ---- in the estate, but absent from the 2025 evidence ----------------
+  - id: microsoft-purview
+    name: Microsoft Purview
+    kind: application
+    technology: [data-discovery]
+    match: [purview]
+    collectable: api
+    access: Cloud - Microsoft Graph compliance permissions
+    owner: Data Services
+    status: candidate
+    note: >-
+      Inferred from three Asana projects - "Purview DLP", "Physical Badge Log
+      Integration - Purview IRM" and "ADP Integration - Purview IRM". A sweep
+      of all 826 tasks and 713 comments found ZERO mentions in the PCI
+      evidence itself. Kept as a lead, not as a source.
+
+  - id: adp
+    name: ADP
+    kind: identity
+    technology: [access-control]
+    match: ["adp workforce", "adp payroll"]
+    collectable: api
+    access: Finance
+    owner: Finance
+    status: candidate
+    note: >-
+      Inferred from the Asana "ADP Integration - Purview IRM" project and
+      plausibly relevant to joiner/leaver evidence under Requirement 8. Same
+      sweep found zero mentions in the PCI evidence. `match` is narrowed to
+      two-word phrases because bare "adp" matched nothing but noise.
+
+  # ---- destinations, never proposed as a source ------------------------
+  - id: asgard
+    name: Asgard evidence repository
+    kind: third-party
+    role: destination
+    technology: []
+    match: [asgard]
+    collectable: none
+    access: GRC
+    owner: GRC
+    status: confirmed
+    note: >-
+      Where assembled evidence is filed for the assessor. Marked destination
+      because evidence goes INTO it - the miner would otherwise propose it as
+      the source for half of Requirement 1.
+
+  - id: assessor-portal
+    name: Assessor
+    kind: third-party
+    role: destination
+    technology: [pen-test, asv-scan]
+    match: ["assessor portal"]
+    collectable: none
+    access: GRC
+    owner: GRC
+    status: confirmed
+    note: >-
+      The assessor and ASV. Their penetration test report is evidence FOR
+      11.4.2.a, but it arrives from them rather than being collected - hash it
+      on receipt, never poll for it.

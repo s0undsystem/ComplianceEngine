@@ -1,0 +1,159 @@
+# Proves the federated credential works, then checks stored evidence is intact.
+#
+# Read-only by design: it verifies and reports, it does not collect. Giving a
+# scheduled job write access to evidence before the auth chain is proven would
+# be the wrong order.
+name: evidence
+
+on:
+  schedule:
+    - cron: "0 13 * * 1"      # Mondays, 13:00 UTC
+  workflow_dispatch:
+
+permissions:
+  id-token: write             # REQUIRED - this is what mints the OIDC token
+  contents: write             # records status.json after the check
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    # Names the environment in the federated credential subject:
+    #   repo:<ORG>@<ORG_ID>/<REPO>@<REPO_ID>:environment:*
+    #
+    # The environment really is named "*". Entra's federated credential
+    # compares `subject` as an exact string - it has no wildcard - and the
+    # credential we were given ends in a literal asterisk. Naming the
+    # environment to match is the only way to satisfy it without the Cloud
+    # team reissuing the credential. Rename both sides to `production` if
+    # they ever do.
+    environment: "*"
+
+    env:
+      # Repo/environment VARIABLES, not secrets - federation means there is no
+      # secret. Settings -> Secrets and variables -> Actions -> Variables.
+      AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      SHAREPOINT_CLIENT_ID: ${{ vars.SHAREPOINT_CLIENT_ID }}
+      SHAREPOINT_SITE: ${{ vars.SHAREPOINT_SITE }}
+      SHAREPOINT_LIBRARY: ${{ vars.SHAREPOINT_LIBRARY }}
+      SHAREPOINT_ROOT: ${{ vars.SHAREPOINT_ROOT }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        run: pip install pyyaml jsonschema certifi
+
+      # TEMPORARY diagnostic. Sites.Selected in a token grants access to no
+      # site by itself - the per-site grant is a separate administrative act.
+      # This probes the site with the SharePoint-audience token to find out
+      # whether that grant already exists, so the request to Infra names
+      # everything that is missing in one go rather than in two.
+      #   200 -> the per-site grant is already in place
+      #   401/403 -> it is not, and must be requested too
+      - name: Per-site grant probe (diagnostic)
+        run: |
+          python - <<'EOF'
+          import json, sys, urllib.request, urllib.error
+          sys.path.insert(0, "src")
+          from ce import sharepoint
+
+          host = sharepoint.os.environ["SHAREPOINT_SITE"].split(":")[0]
+          path = sharepoint.os.environ["SHAREPOINT_SITE"].split(":", 1)[1]
+          sharepoint.GRAPH_RESOURCE = "https://" + host
+          token = sharepoint.SharePointStore.from_env().token()
+
+          url = "https://{}{}/_api/web".format(host, path)
+          req = urllib.request.Request(url, headers={
+              "Authorization": "Bearer " + token,
+              "Accept": "application/json;odata=nometadata"})
+          try:
+              with urllib.request.urlopen(req, timeout=30) as r:
+                  body = json.loads(r.read().decode("utf-8"))
+              print("HTTP {}  site title: {!r}".format(r.status, body.get("Title")))
+              print("PER-SITE GRANT: present")
+          except urllib.error.HTTPError as exc:
+              detail = exc.read().decode("utf-8", "replace")[:300]
+              print("HTTP {} {}".format(exc.code, detail))
+              print("PER-SITE GRANT: MISSING - must be requested too")
+          EOF
+
+      # TEMPORARY. Proves the per-site grant carries WRITE, not just read.
+      # A round trip - upload, read back, compare digests, write list-item
+      # metadata, delete - because "connected" only ever proved we could read.
+      # Cleans up after itself so a permissions test does not leave an
+      # artifact in the evidence store for an assessor to ask about.
+      - name: Write round trip (diagnostic)
+        run: |
+          python - <<'EOF'
+          import hashlib, sys, tempfile, time
+          from pathlib import Path
+          sys.path.insert(0, "src")
+          from ce.sharepoint import SharePointStore, folder_for
+
+          store = SharePointStore.from_env()
+          stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+          name = "ce-write-test-{}.txt".format(stamp)
+          payload = ("Compliance Engine write test {}\n"
+                     "Delete freely - this proves the per-site grant carries "
+                     "write.\n".format(stamp)).encode()
+          digest = hashlib.sha256(payload).hexdigest()
+
+          with tempfile.TemporaryDirectory() as tmp:
+              local = Path(tmp) / name
+              local.write_bytes(payload)
+              control = "PCI-1.2.1"
+              print("folder      ", folder_for(control))
+              item = store.upload(local, control, name=name)
+
+          print("UPLOAD       OK  id={} size={}".format(
+              item.get("id"), item.get("size")))
+          print("web url      ", (item.get("webUrl") or "")[:110])
+
+          back = store.download(item["id"])
+          match = hashlib.sha256(back).hexdigest() == digest
+          print("READ BACK    {}  {} byte(s), digest {}".format(
+              "OK" if match else "MISMATCH", len(back),
+              "matches" if match else "DIFFERS"))
+
+          try:
+              store.set_fields(item["id"], {"Title": "CE write test " + stamp})
+              print("SET FIELDS   OK  list-item metadata is writable")
+          except Exception as exc:
+              print("SET FIELDS   FAILED  {}: {}".format(type(exc).__name__, exc))
+
+          store._call("DELETE", "/drives/{}/items/{}".format(
+              store.drive_id(), item["id"]), expect_json=False)
+          print("DELETE       OK  test artifact removed")
+
+          if not match:
+              raise SystemExit("digest mismatch on read-back")
+          EOF
+
+      - name: Connect
+        # Should report `auth mode github-oidc`. If it reports `secret`, the
+        # id-token permission is missing. If it 403s, the per-site grant is.
+        run: python cli.py connect
+
+      - name: Verify stored evidence
+        run: python cli.py verify
+
+      - name: Expiring evidence
+        run: python cli.py due --horizon 30
+
+      # The site is built from status.json, so the weekly check has to leave
+      # a record - otherwise the front end only ever knows about runs on
+      # whichever laptop last built it.
+      - name: Record status
+        if: always()
+        run: |
+          python cli.py status --write
+          git config user.name  "Compliance Engine"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add status.json
+          git diff --cached --quiet && { echo "status unchanged"; exit 0; }
+          git commit -m "status $(date -u +%Y-%m-%d): weekly evidence check"
+          git pull --rebase -q && git push

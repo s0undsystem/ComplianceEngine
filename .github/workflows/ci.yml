@@ -1,0 +1,36 @@
+# Tests and graph validation. Needs no credentials, so this one works the
+# moment it lands and proves the workflow plumbing before auth is involved.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        run: pip install pyyaml jsonschema pytest certifi
+
+      - name: Tests
+        run: python -m pytest -q
+
+      - name: Validate the control graph
+        run: python cli.py validate
+
+      - name: Manifest integrity
+        # Offline: confirms the recorded digests still hash to the manifest's
+        # own digest. Does not fetch artifacts, so it needs no credentials.
+        run: python cli.py verify --offline

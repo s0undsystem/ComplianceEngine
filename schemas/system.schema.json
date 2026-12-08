@@ -1,0 +1,119 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://ce.internal/schemas/system.schema.json",
+  "title": "Compliance Engine source system",
+  "description": "A system of record that evidence can be collected FROM. This is the controlled vocabulary behind a control node's 'sources' - it exists so that naming a source is a resolvable reference and not free text that drifts.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "name",
+    "kind"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "description": "Slug referenced by sources[].system, e.g. palo-alto-ngfw"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Human name of the product or platform."
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "cloud",
+        "network",
+        "endpoint",
+        "identity",
+        "logging",
+        "scanning",
+        "application",
+        "physical",
+        "process",
+        "third-party"
+      ],
+      "description": "Broad class of system, so the heat map can group by where evidence lives."
+    },
+    "role": {
+      "type": "string",
+      "enum": [
+        "source",
+        "destination"
+      ],
+      "description": "source: evidence is collected FROM this system. destination: evidence is filed INTO it (an assessor portal, a GRC repository). A destination is never proposed as a control's source - naming one would invert the direction of the claim. Defaults to source when absent."
+    },
+    "technology": {
+      "type": "array",
+      "description": "Control-category slugs this system implements. Matching a node's 'technology' is what proposes this system as one of its sources.",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+      }
+    },
+    "match": {
+      "type": "array",
+      "description": "Case-insensitive substrings that identify this system in third-party text - Asana comments, attachment filenames, task notes. Product-specific terminology belongs here ('security_rulebase' for PAN-OS); generic words do not, because a false match asserts a source that does not exist.",
+      "items": {
+        "type": "string",
+        "minLength": 2
+      }
+    },
+    "collector": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Name of the Compliance Engine collector that pulls from this system, or absent while it is still manual."
+    },
+    "collectable": {
+      "type": "string",
+      "enum": [
+        "api",
+        "export",
+        "log-query",
+        "attestation",
+        "manual",
+        "none"
+      ],
+      "description": "How evidence can be pulled from this system, using the collector kinds from ce.collectors.base. 'manual' means a human assembles it and Compliance Engine only hashes the result; 'none' means it is a destination or a document set, not a source to poll. Absent means nobody has assessed it yet, which is different from 'none'."
+    },
+    "access": {
+      "type": "string",
+      "minLength": 1,
+      "description": "What has to be obtained before a collector can run, phrased as the ask: a team, a credential, a permission. The literal string 'none' means it needs nothing from anyone and can be built today - that is the field the build order is sorted on."
+    },
+    "owner": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Team accountable for this system. Free text until we have a team vocabulary."
+    },
+    "ticket": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The open ask that stands between this system and a collector. One per system; when it closes, either a collector exists or the system gets a new ticket.",
+      "required": ["status"],
+      "properties": {
+        "ref": {"type": "string", "description": "Ticket number in the tracker, e.g. a ServiceNow RITM. Absent until one is assigned."},
+        "tracker": {"type": "string", "description": "Where the ticket lives, e.g. servicenow, email."},
+        "to": {"type": "string", "description": "Team the ask went to."},
+        "opened": {"type": "string", "format": "date", "description": "Date the ask was raised."},
+        "status": {"type": "string", "enum": ["drafted", "open", "in-progress", "approved", "denied", "closed"]},
+        "note": {"type": "string", "description": "Short human note: what was asked for, in one line."}
+      }
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "confirmed",
+        "candidate",
+        "retired"
+      ],
+      "description": "candidate means nobody has confirmed we actually use this for PCI evidence yet."
+    },
+    "note": {
+      "type": "string",
+      "description": "Short human note."
+    }
+  }
+}

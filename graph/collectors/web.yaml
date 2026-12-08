@@ -1,0 +1,246 @@
+# FILL IN: the GitHub org (`example-org`), repository names and the
+# example.org / example.net / example.com hostnames below are fictional
+# placeholders. Replace them with your own repositories and public endpoints.
+# Collector definitions for the public web estate and the source repositories.
+#
+# WHAT to collect and WHICH controls it answers. Credentials never appear here -
+# they come from the environment. These files are compliance logic, so they live
+# in a reviewable diff: a change to what a collector claims is a change to your
+# coverage, and it should be approved like one.
+#
+# Both of these replace screenshots with populations. That is the whole point:
+# a screenshot of one approved pull request cannot show that approval is
+# REQUIRED, and eight per-host SSL reports cannot show that every public
+# interface was covered.
+collectors:
+
+  - id: github-branch-protection
+    name: GitHub branch protection on the default branch
+    system: github
+    kind: api
+    cadence: quarterly
+    module: ce.collectors.github.BranchProtectionCollector
+    owner: Web & Mobile
+    config:
+      org: example-org
+      branch: main
+      # One approval from someone who is not the author. 6.2.3.1 asks for
+      # review "by individuals other than the originating author", so author
+      # plus one reviewer is the two-person control - which is what the 2025
+      # evidence file named "PR-2-person-approval" was showing. Requiring 2
+      # approvals would demand three people per change, stricter than the
+      # requirement, and would report a false finding on every repository.
+      # Self-approval is excluded separately, in the collector.
+      min_reviewers: 1
+      repos:
+        - giftportal-web
+        - donorhub-web
+        - myaccount-web
+        - myaccount-api
+        - payment-portal-web
+        - lockbox-legacy
+        - donations-api
+    satisfies:
+      - control: PCI-6.2.3.1.b
+        evidence_type: evidence-of-changes
+        note: >-
+          Supporting, not sufficient. 6.2.3.1.b examines evidence of changes
+          AND interviews personnel; the QSA closed it in 2025 by observation on
+          19 Nov. Branch protection strengthens it - a screenshot shows one pull
+          request was approved, this shows approval is REQUIRED - but it does
+          not replace the interview.
+    #
+    # Deliberately NOT claimed: 6.2.3.1.a. That procedure examines "documented
+    # software development procedures" and interviews personnel to verify a
+    # process is DEFINED. It is answered by the ALM SOP, not by a repository
+    # setting. Claiming it here would put unearned green on the heat map for a
+    # control no API can satisfy.
+    note: >-
+      Read-only. A 404 on the protection endpoint means the branch is
+      unprotected, which is recorded as a finding rather than an error.
+
+  - id: github-merged-changes
+    name: Merged changes and their approvals
+    system: github
+    kind: api
+    cadence: quarterly
+    module: ce.collectors.github.PullRequestCollector
+    owner: Web & Mobile
+    config:
+      org: example-org
+      since_days: 120
+      min_reviewers: 1
+      repos:
+        - giftportal-web
+        - donorhub-web
+        - myaccount-web
+        - myaccount-api
+        - payment-portal-web
+        - lockbox-legacy
+        - donations-api
+    satisfies:
+      - control: PCI-6.5.1.b
+        evidence_type: recent-changes-to-system-components
+        note: >-
+          6.5.1.b is qsa-sampled - the assessor picks which changes to examine,
+          which only works if somebody can hand over the whole list. The 2025
+          answer was one change, CHG0037911, as two PDF pages and a screenshot
+          of its approval. This produces the population instead.
+    note: >-
+      Records who approved what and when. Self-approval is counted separately,
+      because an author approving their own change does not satisfy a two-person
+      rule. ServiceNow change references are lifted out of PR titles and branch
+      names so the trace 6.5.1.b asks for is machine-checkable - but the OTHER
+      half of that trace is the change record itself, which lives in ServiceNow.
+      This collector cannot close 6.5.1.b alone.
+
+  - id: github-repository-security
+    name: Security features enabled, per repository
+    system: github
+    kind: api
+    cadence: quarterly
+    module: ce.collectors.github.RepositorySecurityCollector
+    owner: Web & Mobile
+    config:
+      org: example-org
+      branch: main
+      repos:
+        - giftportal-web
+        - donorhub-web
+        - myaccount-web
+        - myaccount-api
+        - payment-portal-web
+        - lockbox-legacy
+        - donations-api
+    satisfies:
+      - control: PCI-6.3.2.a
+        evidence_type: documentation
+        note: >-
+          Supporting. An SBOM is only an inventory if the dependency graph is
+          switched on, and a secret-scanning report with no alerts is only
+          reassuring if scanning was enabled. Both look identical to "nothing
+          configured" from outside, which is exactly what a screenshot of a
+          clean dashboard hides.
+    note: >-
+      Answers the question an assessor asks before any of the other GitHub
+      artifacts: is the tooling that produced this evidence actually on, and on
+      which repositories? Binds every repository to its GitHub numeric id and
+      the organisation to its own, so the artifact identifies WHICH
+      repositories in WHOSE organisation rather than trusting a name in this
+      file. A repository whose owner id does not match the organisation's is
+      reported as a failure - it is not in the org, whatever this file says.
+
+  - id: github-software-inventory
+    name: Bespoke software and its third-party components
+    system: github
+    kind: api
+    cadence: quarterly
+    module: ce.collectors.github.SoftwareInventoryCollector
+    owner: Web & Mobile
+    config:
+      org: example-org
+      repos:
+        - giftportal-web
+        - donorhub-web
+        - myaccount-web
+        - myaccount-api
+        - payment-portal-web
+        - lockbox-legacy
+        - donations-api
+    satisfies:
+      - control: PCI-6.3.2.a
+        evidence_type: documentation
+        note: >-
+          The assessor's ask is "provide inventory of all in-house developed
+          software and 3rd party software components in use with custom
+          developed software", and that the inventory is USED to identify
+          vulnerabilities. The SBOM is the inventory; the Dependabot alerts
+          beside it are the use.
+      - control: PCI-6.3.2.b
+        evidence_type: software-documentation
+    note: >-
+      Replaces six hand-written `.md` inventories that then had to be converted
+      to PDF because the assessor could not open markdown. A hand-maintained
+      dependency list is stale the day after it is written; this one is
+      generated from what the repository actually resolves.
+
+      Needs Contents:Read, which is the only permission that reaches the
+      dependency graph and DOES permit reading source. What is stored is
+      deliberately narrower than what is readable - package name, version and
+      licence, never file contents.
+
+  - id: github-secret-scanning
+    name: GitHub secret scanning alert state
+    system: github
+    kind: api
+    cadence: quarterly
+    module: ce.collectors.github.SecretScanningCollector
+    owner: Web & Mobile
+    config:
+      org: example-org
+      state: open
+      repos:
+        - giftportal-web
+        - donorhub-web
+        - myaccount-web
+        - myaccount-api
+        - payment-portal-web
+        - lockbox-legacy
+        - donations-api
+    satisfies:
+      - control: PCI-8.6.2.b
+        evidence_type: scripts-configuration-property-files-and-bespoke-and-custom-source-code
+        note: >-
+          Sufficient on its own, and the assessor said so: the 2025 ask reads
+          "tools that scan repos for stored secrets can usually generate reports
+          that prove this negative". Six console screenshots were filed, one per
+          repository, and the thread ends "Waiting on Lockbox" - a repository
+          that never arrived. This collector reports that gap by construction
+          rather than leaving it in a comment.
+    note: >-
+      Alert METADATA only. Secret values and match locations are never stored -
+      an evidence store holding live credentials would be a finding of its own.
+
+  - id: ssl-labs-public-endpoints
+    name: TLS assessment of every public interface
+    system: ssl-labs
+    kind: api
+    cadence: quarterly
+    module: ce.collectors.ssl_labs.SslLabsCollector
+    owner: Web & Mobile
+    config:
+      max_age_hours: 168
+      # The four public interfaces plus the three APIs behind them. 4.2.1
+      # covers the transmission of cardholder data rather than the pages a
+      # human looks at, so an API carrying a payment is in scope as squarely
+      # as the page in front of it.
+      #
+      # The 2025 assessment also evidenced donate.example.info,
+      # donate.example.edu, donor.example.net and donor.example.org for
+      # 4.1.1.d. Those hosts are deprecated and are not in scope - noted so
+      # they are not reinstated from last year's evidence by mistake.
+      hosts:
+        - donate.example.net
+        - donate.example.org
+        - account.example.org
+        - payment.example.com
+        - donationapi.example.com
+        - donorapi.example.org
+        - paymentapi.example.com
+        - payment.example.org          # added 23 Oct 2026, same Payment Portal build on a example.org name
+        - paymentapi.example.org       # added 23 Oct 2026, the portal's API on a example.org name
+    satisfies:
+      - control: PCI-4.2.1.b
+        evidence_type: system-configurations
+      - control: PCI-4.2.1.1.b
+        evidence_type: documentation
+        note: >-
+          The certificate inventory is a by-product of the assessment - subject,
+          issuer, expiry, key algorithm and size per host - which replaces the
+          hand-maintained spreadsheet with a generated population.
+      - control: PCI-6.5.2
+        evidence_type: observation-of-the-affected-systems-networks
+    note: >-
+      SSL Labs API v4 needs a one-time registration; v3 was deprecated at the
+      end of 2023. Results are never published - `publish` stays off, so the
+      assessment is not added to the public board.

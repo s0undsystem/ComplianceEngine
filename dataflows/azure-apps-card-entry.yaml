@@ -1,0 +1,80 @@
+# EXAMPLE FLOW. Every organisation, bank, processor, vendor, host, vault and
+# site named here is FICTIONAL (Example Org, Northfield Bank, Meridian Pay,
+# GiveFlow, MailHouse, CDE-HOST-nn). FILL IN your own channel, systems and
+# protections, then have the owning team review it.
+id: azure-apps-card-entry
+title: Card entry on the Azure giving sites (GiftPortal, DonorHub, MyAccount, Payment Portal)
+channel: web
+owner: Web & Mobile
+status: current
+reviewed_by: null
+reviewed_on: null
+basis: >-
+  2025 drawings "New_CC_PaymentPortal.png", "New_CC_GiftPortal.png", "New_CC_from_Donor_Cloud.png",
+  "Saved_CC_My_Account.png" and the saved-card variants, summarised as one flow. Still live: the
+  GiveFlow cutover has not happened as of 3 Nov 2026. Retire with a date when Web & Mobile confirm
+  it. Data-flow diagrams for 1.2.4 are produced and reviewed by Web & Mobile; this file records
+  the flow for scope.
+nodes:
+- id: donor
+  label: Donor's browser
+  kind: browser
+  zone: Public
+- id: app
+  label: App Service (public ingress)
+  kind: app
+  zone: Azure
+  detail: giving site front end
+- id: func
+  label: Function API
+  kind: app
+  zone: Azure
+  detail: VNet integrated; public egress to Meridian Pay
+- id: processor
+  label: Meridian Pay gateway
+  kind: gateway
+  zone: Third party
+- id: salesforce
+  label: Salesforce CRM
+  kind: saas
+  zone: Third party
+steps:
+- from: donor
+  to: app
+  text: Donor opened the giving site hosted on Azure App Service and entered a card in the browser form.
+  data:
+  - PAN
+  - expiry
+  - name
+  transit: TLS 1.2 via Front Door
+- from: app
+  to: func
+  text: The form posted to the Function API with the card number, expiry and name.
+  data:
+  - PAN
+  - expiry
+  - name
+  transit: TLS 1.2
+- from: func
+  to: processor
+  text: The Function API sent a real-time request to Meridian Pay to authorise and settle, and to create a profile.
+  data:
+  - PAN
+  - expiry
+  - name
+  transit: TLS 1.2
+  both_ways: true
+- from: func
+  to: salesforce
+  text: Meridian Pay returned a profile id; the API truncated the PAN and saved the profile id and truncated
+    PAN to Salesforce.
+  data:
+  - profile id
+  - truncated PAN
+  transit: TLS 1.2
+at_rest:
+- node: salesforce
+  data:
+  - truncated PAN
+  - profile id
+  encryption: Salesforce platform encryption; full PAN was not stored

@@ -1,0 +1,92 @@
+# EXAMPLE FLOW. Every organisation, bank, processor, vendor, host, vault and
+# site named here is FICTIONAL (Example Org, Northfield Bank, Meridian Pay,
+# GiveFlow, MailHouse, CDE-HOST-nn). FILL IN your own channel, systems and
+# protections, then have the owning team review it.
+id: salesforce-phone-new-card
+title: New card taken over the phone into Salesforce
+channel: phone
+owner: SalesForce
+status: current
+reviewed_by: null
+reviewed_on: null
+basis: 2025 drawing "New_CC_SalesForce.png", restated. Salesforce
+  stays in scope after the GiveFlow move because cards are still keyed here in rare cases.
+nodes:
+- id: donor
+  label: Donor on the phone
+  kind: person
+  zone: Public
+- id: agent_ws
+  label: Engagement team workstation
+  kind: workstation
+  zone: Corporate
+- id: vdi
+  label: CDE virtual desktop
+  kind: workstation
+  zone: On-prem CDE
+  detail: VMware Horizon, VLAN 101
+- id: idp
+  label: Identity provider
+  kind: saas
+  zone: Third party
+  detail: SSO and MFA for Salesforce
+- id: salesforce
+  label: Salesforce CRM
+  kind: saas
+  zone: Third party
+- id: processor
+  label: Meridian Pay gateway
+  kind: gateway
+  zone: Third party
+steps:
+- from: donor
+  to: agent_ws
+  text: Donor calls Example Org or Example Brand and reads a card number to an Engagement team member.
+  data:
+  - PAN
+  - expiry
+  - name
+  transit: voice
+- from: agent_ws
+  to: vdi
+  text: The team member opens the VMware client from their workstation and signs in to a CDE virtual desktop.
+  transit: PCoIP / Blast, TLS
+- from: vdi
+  to: idp
+  text: From the virtual desktop a browser opens Salesforce; Identity-provider single sign-on with MFA authenticates
+    the user.
+  transit: TLS 1.2
+- from: vdi
+  to: salesforce
+  text: The team member keys the card into Salesforce.
+  data:
+  - PAN
+  - expiry
+  - name
+  transit: TLS 1.2, AES-128
+- from: salesforce
+  to: processor
+  text: Salesforce sends the card to Meridian Pay to create a profile, and to authorise and settle if
+    it is a one-time gift.
+  data:
+  - PAN
+  - expiry
+  - name
+  transit: TLS 1.2
+  both_ways: true
+- from: processor
+  to: salesforce
+  text: Meridian Pay returns a profile id. Salesforce keeps the profile id and the truncated PAN for recurring
+    billing; nothing is kept if the card is declined.
+  data:
+  - profile id
+  - truncated PAN
+  transit: TLS 1.2
+at_rest:
+- node: salesforce
+  data:
+  - truncated PAN
+  - profile id
+  - expiry
+  - name
+  encryption: Salesforce platform encryption; full PAN is not stored

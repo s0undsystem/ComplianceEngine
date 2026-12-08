@@ -1,0 +1,67 @@
+# EXAMPLE FLOW. Every organisation, bank, processor, vendor, host, vault and
+# site named here is FICTIONAL (Example Org, Northfield Bank, Meridian Pay,
+# GiveFlow, MailHouse, CDE-HOST-nn). FILL IN your own channel, systems and
+# protections, then have the owning team review it.
+id: salesforce-phone-saved-card
+title: Gift on a card already on file, taken over the phone
+channel: phone
+owner: SalesForce
+status: current
+reviewed_by: null
+reviewed_on: null
+basis: 2025 drawing "Saved_CC_SalesForce.png", restated.
+nodes:
+- id: donor
+  label: Donor on the phone
+  kind: person
+  zone: Public
+- id: agent_ws
+  label: Engagement team workstation
+  kind: workstation
+  zone: Corporate
+- id: vdi
+  label: CDE virtual desktop
+  kind: workstation
+  zone: On-prem CDE
+- id: salesforce
+  label: Salesforce CRM
+  kind: saas
+  zone: Third party
+  detail: Identity provider SSO with MFA
+- id: processor
+  label: Meridian Pay gateway
+  kind: gateway
+  zone: Third party
+steps:
+- from: donor
+  to: agent_ws
+  text: Donor calls to change or repeat a gift.
+  transit: voice
+- from: agent_ws
+  to: vdi
+  text: The team member signs in to a CDE virtual desktop and opens Salesforce through the identity provider with MFA.
+  transit: TLS 1.2
+- from: vdi
+  to: salesforce
+  text: The team member selects the card on file by its truncated PAN. No card number is entered.
+  data:
+  - truncated PAN
+  - profile id
+  transit: TLS 1.2
+- from: salesforce
+  to: processor
+  text: Salesforce asks Meridian Pay to authorise and settle against the stored profile id.
+  data:
+  - profile id
+  transit: TLS 1.2
+  both_ways: true
+- from: processor
+  to: salesforce
+  text: Meridian Pay returns approved or declined.
+  transit: TLS 1.2
+at_rest:
+- node: salesforce
+  data:
+  - truncated PAN
+  - profile id
+  encryption: Salesforce platform encryption; full PAN is not stored

@@ -1,0 +1,178 @@
+# Collector definitions for network evidence.
+#
+# WHAT to collect and WHICH controls it answers. Credentials never appear here -
+# they come from the environment. These files are compliance logic, so they live
+# in a reviewable diff: a change to what a collector claims is a change to your
+# coverage, and it should be approved like one.
+#
+# The CDE firewalls: three HA pairs at three sites, read directly (not through
+# Panorama) with the read-only RADIUS admin the network team created. The
+# management names below are what the collector connects to; the key it
+# uses is minted per run and lives 120 minutes.
+x-cde-firewalls: &cde-firewalls
+  # FILL IN: the six firewalls, their management names and the sites below are
+  # fictional placeholders. List your own devices here.
+  # DNS names, not addresses: the management certificate is a wildcard for
+  # *.corp.example.internal from the internal CA, so TLS only verifies by
+  # name.
+  - {name: FW-03,  address: fw-03-mgmt.corp.example.internal,    site: SiteA-CDE}
+  - {name: FW-04,  address: fw-04-mgmt.corp.example.internal,    site: SiteA-CDE}
+  - {name: FW-05, address: fw-05-mgmt.corp.example.internal,       site: SiteB-CDE}
+  - {name: FW-06, address: fw-06-mgmt.corp.example.internal,       site: SiteB-CDE}
+  - {name: FW-02,    address: fw-02-mgmt.corp.example.internal,  site: SiteC-CDE}
+  - {name: FW-01,    address: fw-01-mgmt.corp.example.internal,  site: SiteC-CDE}
+
+collectors:
+  - id: panos-security-policy
+    name: Palo Alto security and NAT policy, every CDE firewall
+    system: palo-alto-ngfw
+    kind: api
+    cadence: quarterly
+    module: ce.collectors.panos.SecurityPolicyCollector
+    owner: Network
+    config:
+      hosts: *cde-firewalls
+      sections: [security_rules, nat_rules, services, service_groups, addresses, address_groups]
+      op: [system_info, ha_state, panorama_status, pushed_policy]
+    satisfies:
+      - control: PCI-1.2.1.a
+        evidence_type: configuration-settings
+      - control: PCI-1.2.1.b
+        evidence_type: configuration-settings
+      - control: PCI-1.2.5.a
+        evidence_type: configuration-settings
+        note: >-
+          services.csv is the firewall half of 2025's Tags-Service-Ports
+          spreadsheets; the business-justification list stays a document
+      - control: PCI-1.2.5.b
+        evidence_type: configuration-settings
+      - control: PCI-1.2.6.a
+        evidence_type: configuration-settings
+      - control: PCI-1.2.6.b
+        evidence_type: configuration-settings
+      - control: PCI-1.3.1.a
+        evidence_type: configurations
+      - control: PCI-1.3.1.b
+        evidence_type: configurations
+      - control: PCI-1.3.2.a
+        evidence_type: configurations
+      - control: PCI-1.3.2.b
+        evidence_type: configurations
+      - control: PCI-1.4.1.a
+        evidence_type: configuration-standards
+      - control: PCI-1.4.2
+        evidence_type: configurations
+        note: the configurations half; Palo-Alto-Stateful.pdf remains the vendor-documentation half
+      - control: PCI-1.4.4.b
+        evidence_type: configurations
+      - control: PCI-1.4.5.a
+        evidence_type: configurations
+        note: the NAT rulebase is what hides internal addressing
+      - control: PCI-11.4.5.a
+        evidence_type: segmentation-controls
+        note: the segmentation controls are these rules; the pen-test methodology is the tester's
+      - control: PCI-11.5.1.b
+        evidence_type: system-configurations
+        note: rules with profile-setting are where known-malicious traffic is blocked
+    note: >-
+      Replaces the SITEA-CDE and SITEC-CDE security_rulebase and nat_rulebase CSV
+      exports from 2025, and adds Site B. The firewalls are Panorama-managed
+      and the local rulebase is empty, so the effective policy comes from
+      `show config pushed-shared-policy`, pruned to rulebases and the objects
+      they reference. Fails on an enabled allow rule that is any/any on any
+      service and application.
+
+  - id: panos-network-protection
+    name: Palo Alto zones, anti-spoofing, security profiles and content versions
+    system: palo-alto-ngfw
+    kind: api
+    cadence: quarterly
+    module: ce.collectors.panos.NetworkProtectionCollector
+    owner: Network
+    config:
+      hosts: *cde-firewalls
+      sections: [zones, zone_protection_profiles, interfaces, security_profiles, profile_groups]
+      op: [system_info, pushed_policy, pushed_template, licenses]
+    satisfies:
+      - control: PCI-1.4.3
+        evidence_type: configurations
+        note: zone protection profiles carry the spoofed-IP protection the 2025 Word document described
+      - control: PCI-11.5.1.a
+        evidence_type: configurations
+        note: >-
+          Supporting. The 2025 profile exports were filed here, but the thread
+          says IDS/IPS is Defender with Sentinel alerting; this shows what the
+          firewall inspects, not the IDS/IPS control itself.
+      - control: PCI-11.5.1.c
+        evidence_type: configurations
+        note: system info carries the threat, antivirus and WildFire content versions with release dates
+    note: >-
+      Replaces the security-profile PDF exports, the anti-spoofing document and
+      the Dynamic Updates screenshot.
+
+  - id: panos-administration
+    name: Palo Alto administrator accounts, roles and management settings
+    system: palo-alto-ngfw
+    kind: api
+    cadence: quarterly
+    module: ce.collectors.panos.AdministrationCollector
+    owner: Network
+    config:
+      hosts: *cde-firewalls
+      sections: [administrators, admin_roles, password_complexity, authentication_profiles,
+                 management_settings, permitted_ip, system]
+      op: [system_info, ha_state, panorama_status, pushed_template]
+    satisfies:
+      - control: PCI-7.3.1
+        evidence_type: configurations
+        note: administrator accounts and roles are the access control system on the firewall
+      - control: PCI-7.3.2
+        evidence_type: configurations
+      - control: PCI-8.2.8
+        evidence_type: configurations
+        note: management idle-timeout
+      - control: PCI-8.3.4.a
+        evidence_type: configurations
+        note: admin-lockout failed-attempts
+      - control: PCI-8.3.4.b
+        evidence_type: configurations
+        note: admin-lockout lockout-time
+      - control: PCI-1.2.8
+        evidence_type: configuration-files
+        note: >-
+          who can read or change the configuration: administrator accounts,
+          roles and permitted management addresses. 2025 answered this with a
+          Word document.
+      - control: PCI-2.2.7.b
+        evidence_type: system-configurations
+        note: deviceconfig/system/service shows telnet and http disabled, https and ssh only
+    note: >-
+      Password hashes, shared secrets and community strings are removed before
+      the artifact is stored; the artifact records how many elements were
+      removed. Administrator accounts with a local password are counted in the
+      detail for the 7.2 access review, not raised as a finding.
+
+  - id: palo-alto-ruleset-export
+    name: Palo Alto security rulebase export (fallback drop)
+    system: palo-alto-ngfw
+    kind: export
+    cadence: quarterly
+    module: ce.collectors.file_drop.FileDropCollector
+    owner: Network
+    config:
+      watch: ~/ce-exports/palo-alto
+      pattern: "*security_rulebase*.csv"
+      max_age_days: 100
+    satisfies:
+      - control: PCI-1.2.1.b
+        evidence_type: configuration-settings
+      - control: PCI-1.3.1.b
+        evidence_type: configurations
+      - control: PCI-1.3.2.b
+        evidence_type: configurations
+      - control: PCI-1.4.3
+        note: anti-spoofing measures appear in the same rulebase export
+    note: >-
+      The degraded path, kept for the quarter the API is unavailable. The
+      export is produced on the firewall and dropped in the watch folder, so
+      the envelope attests to ingestion rather than to a live query.

@@ -1,0 +1,100 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://ce.internal/schemas/collector.schema.json",
+  "title": "Compliance Engine collector definition",
+  "description": "WHAT to collect, from WHERE, and WHICH controls it answers. Declarative on purpose: a collector's control claims and query are compliance logic, so they belong in a reviewable diff rather than inside code. Credentials never appear here.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "system",
+    "kind",
+    "module",
+    "satisfies"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "description": "Stable slug. Written into every pointer's 'collector' field, so it is how a pointer is traced back to what produced it - do not rename casually."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Human label for the UI."
+    },
+    "system": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "description": "Slug of the source system under graph/systems/. Must resolve."
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "api",
+        "export",
+        "log-query",
+        "attestation"
+      ],
+      "description": "api: Compliance Engine calls the system and normalises the response. export: the system cannot be polled, so a file produced elsewhere is ingested. log-query: a window of a log platform is materialised. attestation: a human records a fact no system holds."
+    },
+    "cadence": {
+      "type": "string",
+      "enum": [
+        "quarterly",
+        "6-months",
+        "annual",
+        "on-change"
+      ],
+      "description": "How often this must run. Drives the due queue; overrides what the control's own ask_flags imply."
+    },
+    "module": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Import path of the implementation, e.g. ce.collectors.file_drop"
+    },
+    "config": {
+      "type": "object",
+      "description": "Implementation-specific settings - a query, a watch folder, an endpoint. Never credentials: those come from the environment.",
+      "additionalProperties": true
+    },
+    "satisfies": {
+      "type": "array",
+      "minItems": 1,
+      "description": "The controls this collector produces evidence for. Every control must resolve, so a collector cannot claim coverage that does not exist.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "control"
+        ],
+        "properties": {
+          "control": {
+            "type": "string",
+            "pattern": "^[A-Z0-9]+-[A-Za-z0-9._-]+$"
+          },
+          "evidence_type": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "description": "Which of the control's evidence_types this answers, when it answers only one."
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "owner": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Team accountable for this collector working."
+    },
+    "enabled": {
+      "type": "boolean",
+      "description": "Absent means enabled. Set false to keep a definition without running it."
+    },
+    "note": {
+      "type": "string"
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://ce.internal/schemas/team.schema.json",
+  "title": "Compliance Engine GRC team assignments",
+  "description": "Who on the GRC team is the liaison for each evidence-producing team (the SME axis) and who owns acceptance for each requirement (the gate axis).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["people", "lanes", "gates"],
+  "properties": {
+    "people": {
+      "type": "object",
+      "description": "Short handle -> display name.",
+      "additionalProperties": {"type": "string", "minLength": 1}
+    },
+    "lanes": {
+      "type": "object",
+      "description": "Evidence-producing team (the owner vocabulary in graph/systems) -> GRC handle who works with them.",
+      "additionalProperties": {"type": "string", "minLength": 1}
+    },
+    "gates": {
+      "type": "object",
+      "description": "Requirement number -> GRC handle who reviews collected evidence and owns that requirement's progress.",
+      "propertyNames": {"pattern": "^([1-9]|1[0-2])$"},
+      "additionalProperties": {"type": "string", "minLength": 1}
+    },
+    "note": {"type": "string"}
+  }
+}

@@ -1,0 +1,53 @@
+# Who on GRC does what. Two axes, deliberately separate:
+#
+#   lanes  - the SME axis. One GRC person is the standing liaison for each
+#            evidence-producing team: asks, tickets, chasing, and knowing
+#            what that team's evidence looks like. Keyed by the team names
+#            used as `owner` in graph/systems/systems.yaml.
+#   gates  - the acceptance axis. One GRC person owns each requirement:
+#            reviews what was collected for accuracy and owns its progress.
+#            Sequential thirds (1-5, 6-9, 10-12) are within 15 items of each
+#            other, and each gate is crossed against the lanes it mostly
+#            reviews so nobody is mainly approving their own collection.
+#
+# GRC's own policy documents follow the gate of their requirement rather
+# than a lane.
+# FILL IN: the people, team names and split below are fictional placeholders.
+# Replace them with your own GRC staff and the team names you use as `owner`
+# in graph/systems/systems.yaml.
+people:
+  analyst_a: GRC Analyst A
+  analyst_b: GRC Analyst B
+  analyst_c: GRC Analyst C
+
+lanes:
+  Cloud: analyst_a
+  Web & Mobile: analyst_a
+  SalesForce: analyst_a
+  Cybersecurity: analyst_a
+  Network: analyst_b
+  Server: analyst_b
+  Service Excellence Operations: analyst_b
+  Desktop Support: analyst_b
+  Unified Communications: analyst_c
+  Safety: analyst_c
+  Facilities: analyst_c
+  Warehouse: analyst_c
+  Finance: analyst_c
+  Engagement Service: analyst_c
+  Data Services: analyst_c
+  GRC: analyst_c
+
+gates:
+  "1": analyst_a
+  "2": analyst_a
+  "3": analyst_a
+  "4": analyst_a
+  "5": analyst_a
+  "6": analyst_b
+  "7": analyst_b
+  "8": analyst_b
+  "9": analyst_b
+  "10": analyst_c
+  "11": analyst_c
+  "12": analyst_c

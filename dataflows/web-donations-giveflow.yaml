@@ -1,0 +1,82 @@
+# EXAMPLE FLOW. Every organisation, bank, processor, vendor, host, vault and
+# site named here is FICTIONAL (Example Org, Northfield Bank, Meridian Pay,
+# GiveFlow, MailHouse, CDE-HOST-nn). FILL IN your own channel, systems and
+# protections, then have the owning team review it.
+id: web-donations-giveflow
+title: Online gifts through GiveFlow hosted checkout
+channel: web
+owner: Web & Mobile
+status: current
+reviewed_by: null
+reviewed_on: null
+basis: Planned GiveFlow cutover, date to be confirmed by Web & Mobile (not live as of 3 Nov 2026). Once live,
+  the donate and account pages on Azure stop taking card details and link out to GiveFlow. The redirect is proven by the web-redirect-to-giveflow collector once enabled.
+  GiveFlow's own handling is covered by its AOC. Owner to confirm the Salesforce sync carries no account
+  data.
+nodes:
+- id: donor
+  label: Donor's browser
+  kind: browser
+  zone: Public
+- id: site
+  label: donate.example.org, donate.example.net, account.example.org, payment.example.com
+  kind: app
+  zone: Azure
+  detail: App Services in the CDE resource groups; no card fields, no payment scripts
+- id: giveflow
+  label: GiveFlow hosted checkout
+  kind: provider
+  zone: Third party
+  detail: service provider; card entry, tokenisation and processing on GiveFlow's side (AOC)
+- id: processor
+  label: GiveFlow's payment processor
+  kind: gateway
+  zone: Third party
+  detail: named in the GiveFlow AOC
+- id: salesforce
+  label: Salesforce CRM
+  kind: saas
+  zone: Third party
+steps:
+- from: donor
+  to: site
+  text: Donor opens an Example Org or Example Brand giving page. The page carries no card fields and no payment scripts;
+    it offers a link to GiveFlow.
+  transit: TLS 1.2 via Front Door
+- from: site
+  to: giveflow
+  text: The browser is sent to GiveFlow's hosted checkout on GiveFlow's domain. Example Org systems never see the
+    card.
+  transit: HTTP redirect
+- from: donor
+  to: giveflow
+  text: Donor enters the card on GiveFlow's page.
+  data:
+  - PAN
+  - expiry
+  - name
+  transit: TLS, GiveFlow's endpoint
+- from: giveflow
+  to: processor
+  text: GiveFlow authorises and settles with its processor.
+  data:
+  - PAN
+  - expiry
+  - name
+  transit: per the GiveFlow AOC
+- from: giveflow
+  to: salesforce
+  text: GiveFlow syncs the gift and the donor's contact details to Salesforce. No card data is in the sync.
+  data:
+  - gift amount
+  - donor contact
+  transit: TLS 1.2, API
+at_rest:
+- node: site
+  data: []
+  encryption: no account data stored
+- node: salesforce
+  data:
+  - gift record
+  - donor contact
+  encryption: no account data from this channel

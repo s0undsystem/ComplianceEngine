@@ -1,0 +1,15 @@
+# ISO/IEC 42001 Annex A node.
+#
+# SEED DATA. Title is OUR OWN paraphrase. The ref is a placeholder chosen to
+# exercise the crosswalk; confirm it against the licensed standard before
+# treating this node as real.
+controls:
+  - id: ISO42001-A.6.2.6
+    framework: ISO42001
+    ref: A.6.2.6
+    kind: requirement
+    title: >-
+      Security controls protecting the infrastructure an AI system runs on are
+      defined, applied, and kept current.
+    owner: Infrastructure
+    source_url: https://www.iso.org/standard/81230.html

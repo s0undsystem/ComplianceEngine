@@ -1,0 +1,97 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://ce.internal/schemas/evidence.schema.json",
+  "title": "Compliance Engine evidence pointer",
+  "description": "A POINTER to evidence held in its own system of record. Compliance Engine never stores the blob.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "collector",
+    "status",
+    "collected_at"
+  ],
+  "properties": {
+    "collector": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Name of the collector that produced this pointer, or 'manual'."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pass",
+        "fail",
+        "error",
+        "manual",
+        "not-collected"
+      ]
+    },
+    "collected_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO 8601 datetime the pointer was produced."
+    },
+    "uri": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Link to the evidence in its system of record. Never a blob."
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$",
+      "description": "Digest of the evidence artifact, for tamper-evidence without storing it."
+    },
+    "bytes": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Size of the artifact in bytes. Cross-checks the digest: a matching size with a different hash is corruption, a different size is replacement."
+    },
+    "system": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Slug of the system the collector read (graph/systems). What lets a shared control tell which lane this evidence belongs to."
+    },
+    "lane": {
+      "type": "string",
+      "minLength": 1,
+      "description": "For a manual capture on a shared control: the team lane this evidence satisfies, when no system can say so."
+    },
+    "external_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Stable id of the artifact in its store - a SharePoint driveItem id, for example. Survives renames and moves, which a uri does not, so verification keeps working after somebody tidies a folder."
+    },
+    "detail": {
+      "type": "string",
+      "description": "Short human note from the collector."
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "After this instant the pointer is treated as stale (not-collected)."
+    },
+    "superseded_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Set when a later artifact from the same collector landed on this control. The pointer stays - the artifact is still evidence of its period and still verifiable - but it no longer counts toward the control's current status."
+    },
+    "superseded_by": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$",
+      "description": "sha256 of the artifact that superseded this one."
+    },
+    "envelope_external_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Store id of the envelope - the cover sheet carrying this artifact's digest, collector, and the controls it satisfies. An envelope is part of its payload's record, not evidence in its own right, which is why it rides on this pointer instead of having one."
+    },
+    "envelope_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "envelope_bytes": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

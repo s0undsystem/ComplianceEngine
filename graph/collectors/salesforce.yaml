@@ -1,0 +1,185 @@
+# Salesforce - Requirements 4, 7 and 8.
+#
+# Reads the settings the Salesforce team wrote Word documents about in 2025.
+# Integration user pci-app (API only), permission set: View Setup and
+# Configuration, Monitor Login History, View All Users. JWT bearer flow with
+# the certificate in certs/. See docs/connectors/salesforce.md.
+collectors:
+
+  - id: salesforce-security-settings
+    name: Salesforce Security Health Check and session settings
+    system: salesforce
+    kind: api
+    cadence: quarterly
+    module: ce.collectors.salesforce.SalesforceCollector
+    owner: SalesForce
+    config:
+      requests:
+        # Password policies, session settings (timeout, HTTPS, MFA, lockout)
+        # and trusted IP ranges, as the org's security settings metadata.
+        - name: security_settings
+          kind: tooling
+          query: SELECT Id, FullName, Metadata FROM SecuritySettings
+        # Health Check needs the "View Security Health Check" user permission
+        # on the integration user's permission set; recorded as failed until
+        # it is granted.
+        - name: health_check
+          kind: tooling
+          query: SELECT Score, DurableId FROM SecurityHealthCheck
+        - name: health_check_risks
+          kind: tooling
+          query: SELECT RiskType, Setting, SettingGroup, OrgValue, StandardValue, SettingRiskCategory, DurableId FROM SecurityHealthCheckRisks
+        - name: org
+          kind: soql
+          query: SELECT Id, Name, OrganizationType, IsSandbox, InstanceName, TrialExpirationDate FROM Organization
+        # Single sign-on: the identity provider SAML configuration, including whether MFA
+        # is required on the SAML assertion. The validation certificate body is
+        # left out; its presence and dates are what matter.
+        - name: sso_configs
+          kind: soql
+          query: SELECT Id, DeveloperName, MasterLabel, Version, Issuer, Audience, LoginUrl, LogoutUrl, OptionsRequireMfaSaml, OptionsUserProvisioning, IdentityMapping, RequestSignatureMethod, CreatedDate, LastModifiedDate FROM SamlSsoConfig
+        # Org-wide sharing defaults on the objects that hold donor and gift data.
+        - name: sharing_defaults
+          kind: tooling
+          query: SELECT QualifiedApiName, InternalSharingModel, ExternalSharingModel FROM EntityDefinition WHERE QualifiedApiName IN ('Account','Contact','Opportunity','Campaign','Case','Lead')
+    satisfies:
+      - control: PCI-7.3.3
+        evidence_type: system-settings
+        note: org-wide defaults are the default-deny setting on the data objects
+      - control: PCI-4.2.1.b
+        evidence_type: system-configurations
+        note: Health Check settings for HTTPS enforcement and TLS
+      - control: PCI-8.2.8
+        evidence_type: system-configuration-settings
+        note: session timeout value against the 15-minute standard
+      - control: PCI-8.3.4.a
+        evidence_type: system-configuration-settings
+        note: lockout threshold and duration from the password policies
+      - control: PCI-8.3.4.b
+        evidence_type: system-configuration-settings
+      - control: PCI-8.3.6
+        evidence_type: system-configuration-settings
+        note: minimum password length and complexity
+      - control: PCI-8.3.7
+        evidence_type: system-configuration-settings
+        note: password history (previous passwords remembered)
+      - control: PCI-8.3.9
+        evidence_type: system-configuration-settings
+        note: password expiry
+      - control: PCI-8.4.2.a
+        evidence_type: network-and-or-system-configurations
+        note: MFA is enforced through identity-provider SSO; the SAML configuration shows MFA required on the assertion, and the session settings show the direct-login MFA position
+    note: >-
+      SecuritySettings metadata holds the password policies, session settings
+      and network access ranges as configured. Health Check adds Salesforce's
+      standard beside each value once the permission is granted. One artifact
+      answers the session, password and MFA procedures that needed a document
+      each in 2025.
+
+  - id: salesforce-access-model
+    name: Salesforce users, profiles, permission sets and assignments
+    system: salesforce
+    kind: api
+    cadence: quarterly
+    module: ce.collectors.salesforce.SalesforceCollector
+    owner: SalesForce
+    config:
+      requests:
+        - name: users
+          kind: soql
+          query: SELECT Id, Username, Name, IsActive, UserType, ProfileId, Profile.Name, UserRoleId, UserRole.Name, CreatedDate, LastLoginDate, Email FROM User WHERE UserType IN ('Standard','CsnOnly','PowerPartner','PowerCustomerSuccess')
+        - name: profiles
+          kind: soql
+          query: SELECT Id, Name, UserType, UserLicense.Name, PermissionsModifyAllData, PermissionsViewAllData, PermissionsManageUsers, PermissionsApiEnabled, PermissionsViewSetup, PermissionsAuthorApex FROM Profile
+        - name: permission_sets
+          kind: soql
+          query: SELECT Id, Name, Label, IsOwnedByProfile, Type, PermissionsModifyAllData, PermissionsViewAllData, PermissionsManageUsers, PermissionsApiEnabled, PermissionsViewSetup, PermissionsAuthorApex FROM PermissionSet
+        - name: permission_set_assignments
+          kind: soql
+          query: SELECT Id, AssigneeId, Assignee.Username, PermissionSetId, PermissionSet.Name, PermissionSetGroupId FROM PermissionSetAssignment
+        - name: roles
+          kind: soql
+          query: SELECT Id, Name, DeveloperName, ParentRoleId FROM UserRole
+        - name: object_permissions
+          kind: soql
+          query: SELECT ParentId, Parent.Name, Parent.IsOwnedByProfile, SobjectType, PermissionsRead, PermissionsCreate, PermissionsEdit, PermissionsDelete, PermissionsViewAllRecords, PermissionsModifyAllRecords FROM ObjectPermissions
+    satisfies:
+      - control: PCI-7.2.1.b
+        evidence_type: access-control-model-settings
+        note: profiles, permission sets and roles are the access control model
+      - control: PCI-7.2.2.b
+        evidence_type: user-access-settings
+      - control: PCI-7.2.3.b
+        evidence_type: user-ids-and-assigned-privileges
+        note: every user with profile, role and permission sets; approvals are in ServiceNow
+      - control: PCI-7.3.1
+        evidence_type: system-settings
+      - control: PCI-7.3.2
+        evidence_type: system-settings
+      - control: PCI-7.3.3
+        evidence_type: system-settings
+        note: object permissions default to no access unless granted
+      - control: PCI-8.2.1.b
+        evidence_type: other-evidence
+        note: one username per person, with active flag
+      - control: PCI-8.2.5.a
+        evidence_type: current-user-access-list
+      - control: PCI-8.2.6
+        evidence_type: user-accounts-and-last-login-information
+        note: LastLoginDate per user; the 90-day cut is applied at review
+      - control: PCI-8.6.1
+        evidence_type: application-and-system-accounts
+        note: API-only and integration users appear in the population with their type
+
+  - id: salesforce-sessions
+    name: Salesforce login history with TLS protocol and cipher per session
+    system: salesforce
+    kind: api
+    cadence: quarterly
+    module: ce.collectors.salesforce.SalesforceCollector
+    owner: SalesForce
+    config:
+      window_days: 92
+      requests:
+        # The population: every session in the window by protocol and cipher.
+        - name: tls_by_protocol_and_cipher
+          kind: soql
+          query: SELECT TlsProtocol, CipherSuite, COUNT(Id) sessions FROM LoginHistory WHERE LoginTime >= {since} GROUP BY TlsProtocol, CipherSuite
+        - name: sessions_by_type_and_status
+          kind: soql
+          query: SELECT LoginType, Application, Status, COUNT(Id) sessions FROM LoginHistory WHERE LoginTime >= {since} GROUP BY LoginType, Application, Status
+        # The last two days row by row, so a reviewer can see what one session record carries.
+        - name: login_history_sample
+          kind: soql
+          window_days: 2
+          query: SELECT Id, UserId, LoginTime, LoginType, SourceIp, Status, TlsProtocol, CipherSuite, Application, Browser, Platform, LoginUrl FROM LoginHistory WHERE LoginTime >= {since}
+    satisfies:
+      - control: PCI-4.2.1.c
+        evidence_type: cardholder-data-transmissions
+        note: every session in the window with its TLS protocol and cipher; replaces the three-transaction packet capture ask
+      - control: PCI-4.2.1.b
+        evidence_type: system-configurations
+    note: >-
+      Sandbox login history holds sandbox logins only. This is evidence from
+      production; the sandbox run proves the query shape.
+
+  - id: salesforce-setup-audit
+    name: Salesforce setup audit trail (account lifecycle and security changes)
+    system: salesforce
+    kind: api
+    cadence: quarterly
+    module: ce.collectors.salesforce.SalesforceCollector
+    owner: SalesForce
+    config:
+      window_days: 92
+      requests:
+        - name: setup_audit_trail
+          kind: soql
+          query: SELECT Id, Action, Section, CreatedDate, CreatedBy.Username, Display, DelegateUser FROM SetupAuditTrail WHERE CreatedDate >= {since}
+    satisfies:
+      - control: PCI-8.2.4
+        evidence_type: system-settings
+        note: who created, changed or deactivated which user, when
+      - control: PCI-8.2.5.a
+        evidence_type: information-sources
+        note: deactivation events alongside the user list

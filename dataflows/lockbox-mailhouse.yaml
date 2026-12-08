@@ -1,0 +1,110 @@
+# EXAMPLE FLOW. Every organisation, bank, processor, vendor, host, vault and
+# site named here is FICTIONAL (Example Org, Northfield Bank, Meridian Pay,
+# GiveFlow, MailHouse, CDE-HOST-nn). FILL IN your own channel, systems and
+# protections, then have the owning team review it.
+id: lockbox-mailhouse
+title: Credit card details from mail opened in the MailHouse
+channel: mail
+owner: Finance
+status: current
+reviewed_by: null
+reviewed_on: null
+basis: '2025 drawing "LockBox_CC_Images_MailHouse.png" as revised 29 Jan 2026:
+  the card number is now keyed into Salesforce and redacted on the coupon before scanning, so the scans
+  carry expiry and name only. Owner to confirm.'
+nodes:
+- id: donor
+  label: Donor
+  kind: person
+  zone: Public
+  detail: mails a gift, sometimes addressed to head office
+- id: mailroom_ws
+  label: MailHouse workstation WKSTN-01
+  kind: workstation
+  zone: On-prem CDE
+  detail: Gift Services and Finance mail room; ScanSnap scanner attached
+- id: salesforce
+  label: Salesforce CRM
+  kind: saas
+  zone: Third party
+  detail: Identity provider SSO with MFA
+- id: share
+  label: 'Manual Scans share (I: on CDE-HOST-01)'
+  kind: share
+  zone: On-prem CDE
+- id: lockbox_app
+  label: CDE-HOST-01 LockBox application
+  kind: server
+  zone: On-prem CDE
+- id: keyvault
+  label: example-lockbox-kv
+  kind: vault
+  zone: Azure
+  detail: Azure Key Vault HSM
+- id: datavault
+  label: CDE-HOST-02 / CDE-HOST-03 DataVault
+  kind: db
+  zone: On-prem CDE
+steps:
+- from: donor
+  to: mailroom_ws
+  text: Donor mail that may carry a hand-written card number is opened by the Gift Services and Finance
+    teams in the MailHouse mail room.
+  data:
+  - PAN
+  - expiry
+  - name
+  transit: paper
+- from: mailroom_ws
+  to: salesforce
+  text: If a card number is on the coupon it is keyed straight into Salesforce, then redacted on the coupon
+    before scanning.
+  data:
+  - PAN
+  - expiry
+  - name
+  transit: TLS 1.2 in the browser
+- from: mailroom_ws
+  to: share
+  text: The ScanSnap scanner writes PDFs of the redacted coupons to the Manual Scans share on CDE-HOST-01.
+  data:
+  - expiry
+  - name
+  transit: SMB on the CDE network; not encrypted
+- from: share
+  to: lockbox_app
+  text: LockBox picks up the PDFs, converts them to JPEG and deletes the PDFs from the share; the console
+    app deletes the images from the file system once stored.
+  data:
+  - expiry
+  - name
+  transit: local
+- from: lockbox_app
+  to: keyvault
+  text: LockBox creates a DEK, encrypts the image bytes, fetches the latest KEK from the Key Vault HSM
+    and wraps the DEK.
+  transit: TLS 1.2; keys only
+  both_ways: true
+- from: lockbox_app
+  to: datavault
+  text: LockBox saves the encrypted image, wrapped DEK and KEK version id to the credit card database.
+  data:
+  - expiry
+  - name
+  transit: TLS 1.2
+at_rest:
+- node: share
+  data:
+  - expiry
+  - name
+  encryption: none
+- node: lockbox_app
+  data:
+  - expiry
+  - name
+  encryption: none while converting
+- node: datavault
+  data:
+  - expiry
+  - name
+  encryption: AES-256 DEK per image, wrapped by the HSM KEK

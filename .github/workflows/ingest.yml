@@ -1,0 +1,93 @@
+# Stores what a machine inside the network collected.
+#
+# The CDE firewalls (and later Catalyst Center, AD, vCenter) can only be reached
+# from the corporate network, and the machine that reaches them holds no store
+# credential on purpose. So `collect --out outbox/` writes each payload with its
+# envelope, the folder is committed and pushed, and this workflow - which does
+# hold the credential through federation - verifies every envelope against its
+# payload, stores the pairs exactly as `collect --confirm` would, seals, and
+# removes the files from the outbox. A payload whose digest disagrees with its
+# envelope refuses the whole batch.
+name: ingest
+
+on:
+  push:
+    paths:
+      - "outbox/**"
+      - "!outbox/README.md"
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: write
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    environment: "*"
+    concurrency:
+      group: evidence-store
+      cancel-in-progress: false
+
+    env:
+      # Evidence store. Variables, not secrets - federation means no secret.
+      AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      SHAREPOINT_CLIENT_ID: ${{ vars.SHAREPOINT_CLIENT_ID }}
+      SHAREPOINT_SITE: ${{ vars.SHAREPOINT_SITE }}
+      SHAREPOINT_LIBRARY: ${{ vars.SHAREPOINT_LIBRARY }}
+      SHAREPOINT_ROOT: ${{ vars.SHAREPOINT_ROOT }}
+      # GitHub App. The private key is the only durable secret; installation
+      # tokens are minted per run and expire in an hour.
+      GITHUB_APP_ID: ${{ vars.CE_GITHUB_APP_ID }}
+      GITHUB_APP_INSTALLATION_ID: ${{ vars.CE_GITHUB_APP_INSTALLATION_ID }}
+      GITHUB_APP_PRIVATE_KEY: ${{ secrets.CE_GITHUB_APP_PRIVATE_KEY }}
+      # SSL Labs identifies the caller for rate limiting; configuration, not a secret.
+      SSLLABS_EMAIL: ${{ vars.SSLLABS_EMAIL }}
+      # Fortra VM: cloud API, reachable from the hosted runner like SSL Labs.
+      FORTRA_API_KEY: ${{ secrets.FORTRA_API_KEY }}
+      FORTRA_API_BASE: ${{ vars.FORTRA_API_BASE }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        run: pip install pyyaml jsonschema certifi "pyjwt[crypto]"
+
+      - name: Validate the graph
+        run: python cli.py validate
+
+      - name: Ingest
+        run: |
+          set -o pipefail
+          python cli.py ingest outbox --confirm 2>&1 | tee run.txt
+
+      - name: Record status
+        if: always()
+        run: python cli.py status --write | tee -a run.txt
+
+      - name: Seal
+        run: python cli.py seal 2>&1 | tee -a run.txt
+
+      - name: Commit pointers, manifest, status and the cleared outbox
+        if: always()
+        run: |
+          git config user.name  "Compliance Engine"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A outbox status.json graph/ evidence-manifest.json
+          if git diff --cached --quiet; then echo "nothing to commit"; exit 0; fi
+          git commit -m "ingest outbox $(date -u +%Y-%m-%d)
+
+          Collected inside the network, verified against each envelope and
+          stored by the ingest workflow, run ${{ github.run_id }}."
+          git pull --rebase -q && git push
+
+      - name: Summarise
+        if: always()
+        run: |
+          { echo "## Ingest $(date -u +%Y-%m-%dT%H:%MZ)"; echo; echo '```'; cat run.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

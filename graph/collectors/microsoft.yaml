@@ -1,0 +1,688 @@
+# Collector definitions for the Microsoft estate: Entra, Intune, Defender,
+# Key Vault, Sentinel and Azure resources.
+#
+# WHAT to collect and WHICH controls it answers. Credentials never appear here -
+# the collectors authenticate as the evidence app through GitHub's federated
+# credential, so they run only inside the collect workflow.
+#
+# Each `requests` entry is recorded verbatim in the artifact beside its rows, so
+# the assessor sees the exact Graph or ARM call behind every table.
+# FILL IN: <SUBSCRIPTION_ID>, <SENTINEL_RESOURCE_GROUP> and <SENTINEL_WORKSPACE> are
+# placeholders, here and in every `path:` below. The host names inside the KQL
+# queries (CDE-HOST-nn, THIN-CLIENT-nn, FW-nn) and the resource groups under
+# azure-topology (rg-prod-*) are fictional: replace them with your own in-scope
+# systems before enabling a collector.
+x-sentinel-ws: &sentinel-ws /subscriptions/<SUBSCRIPTION_ID>/resourceGroups/<SENTINEL_RESOURCE_GROUP>/providers/Microsoft.OperationalInsights/workspaces/<SENTINEL_WORKSPACE>
+
+collectors:
+  - id: entra-accounts
+    name: Entra ID user accounts and sign-in activity
+    system: azure
+    kind: api
+    cadence: quarterly
+    module: ce.collectors.microsoft.MicrosoftCollector
+    owner: Cloud
+    config:
+      requests:
+        - name: users
+          kind: graph
+          path: /v1.0/users?$select=id,userPrincipalName,displayName,accountEnabled,userType,createdDateTime,onPremisesSyncEnabled,signInActivity&$top=999
+          fields: [id, userPrincipalName, displayName, accountEnabled, userType, createdDateTime, onPremisesSyncEnabled, signInActivity]
+    satisfies:
+      - control: PCI-8.2.1.b
+        evidence_type: user-account-list
+        note: the population of accounts with type, enabled flag and last sign-in
+      - control: PCI-8.2.2.a
+        evidence_type: user-account-list
+      - control: PCI-8.2.6
+        evidence_type: user-account-list
+        note: lastSignInDateTime per account is the inactivity evidence; the 90-day cut is applied at review
+    note: >-
+      Replaces the 2025 Cloud user-list exports. signInActivity needs both
+      User.Read.All and AuditLog.Read.All, which were granted together.
+
+  - id: entra-access-controls
+    name: Entra Conditional Access and MFA registration
+    system: azure
+    kind: api
+    cadence: quarterly
+    module: ce.collectors.microsoft.MicrosoftCollector
+    owner: Cloud
+    config:
+      requests:
+        - name: conditional_access_policies
+          kind: graph
+          path: /v1.0/identity/conditionalAccess/policies
+        - name: named_locations
+          kind: graph
+          path: /v1.0/identity/conditionalAccess/namedLocations
+        - name: authentication_methods_policy
+          kind: graph
+          path: /v1.0/policies/authenticationMethodsPolicy
+        - name: mfa_registration
+          kind: graph
+          path: /v1.0/reports/authenticationMethods/userRegistrationDetails?$top=999
+          fields: [id, userPrincipalName, isMfaRegistered, isMfaCapable, isAdmin, methodsRegistered, defaultMfaMethod, isPasswordlessCapable, lastUpdatedDateTime]
+    satisfies:
+      - control: PCI-8.4.1.a
+        evidence_type: system-configurations
+        note: Conditional Access policies requiring MFA for administrative access
+      - control: PCI-8.4.2.a
+        evidence_type: system-configurations
+      - control: PCI-8.4.3.a
+        evidence_type: system-configurations
+      - control: PCI-8.5.1.b
+        evidence_type: system-configurations
+        note: MFA registration report plus the authentication methods policy
+      - control: PCI-8.3.11.c
+        evidence_type: system-configuration-settings
+        note: >-
+          authentication methods policy and per-user registered methods; each
+          factor is registered to a single user and not shared
+    note: Replaces the 2025 Conditional Access and MFA screenshots.
+
+  - id: entra-privileged-access
+    name: Entra directory roles, PIM schedules and group membership
+    system: azure
+    kind: api
+    cadence: quarterly
+    module: ce.collectors.microsoft.MicrosoftCollector
+    owner: Cloud
+    config:
+      requests:
+        - name: directory_role_assignments
+          kind: graph
+          path: /v1.0/roleManagement/directory/roleAssignments?$expand=principal
+        - name: directory_role_definitions
+          kind: graph
+          path: /beta/roleManagement/directory/roleDefinitions?$select=id,displayName,isBuiltIn,isPrivileged
+          fields: [id, displayName, isBuiltIn, isPrivileged]
+        - name: pim_eligibility_schedules
+          kind: graph
+          path: /v1.0/roleManagement/directory/roleEligibilitySchedules?$expand=principal
+        - name: pim_assignment_schedules
+          kind: graph
+          path: /v1.0/roleManagement/directory/roleAssignmentSchedules?$expand=principal
+        - name: security_groups
+          kind: graph
+          path: /v1.0/groups?$filter=securityEnabled eq true&$select=id,displayName,description,isAssignableToRole,membershipRule&$top=999
+          fields: [id, displayName, description, isAssignableToRole, membershipRule]
+        - name: azure_role_assignments
+          kind: arm
+          path: /subscriptions/<SUBSCRIPTION_ID>/providers/Microsoft.Authorization/roleAssignments?api-version=2022-04-01
+    satisfies:
+      - control: PCI-7.2.2.b
+        evidence_type: system-settings
+        note: who holds which directory and Azure role, and whether through PIM
+      - control: PCI-7.3.1
+        evidence_type: system-settings
+      - control: PCI-7.3.2
+        evidence_type: system-settings
+      - control: PCI-7.3.3
+        evidence_type: system-settings
+        note: role definitions default to no access; assignments are the explicit grants
+      - control: PCI-7.2.1.b
+        evidence_type: system-settings
+        note: the role model (definitions, assignments, PIM) is the access control model as implemented
+    note: Replaces the 2025 identity-governance and PIM screenshots.
+
+  - id: intune-configuration
+    name: Intune configuration, compliance and security baselines
+    system: intune
+    kind: api
+    cadence: quarterly
+    module: ce.collectors.microsoft.MicrosoftCollector
+    owner: Desktop Support
+    config:
+      requests:
+        - name: settings_catalog_policies
+          kind: graph
+          path: /beta/deviceManagement/configurationPolicies?$expand=assignments&$top=100
+        - name: security_baselines
+          kind: graph
+          path: /beta/deviceManagement/intents?$expand=assignments
+        - name: device_configurations
+          kind: graph
+          path: /v1.0/deviceManagement/deviceConfigurations?$expand=assignments
+        - name: compliance_policies
+          kind: graph
+          path: /v1.0/deviceManagement/deviceCompliancePolicies?$expand=assignments
+    satisfies:
+      - control: PCI-2.2.1.a
+        evidence_type: system-configuration-standards
+        note: the Windows and macOS security baselines are the configuration standard for endpoints
+      - control: PCI-2.2.6.a
+        evidence_type: system-configuration-standards
+      - control: PCI-1.5.1.b
+        evidence_type: configuration-settings
+        note: endpoint firewall and protection settings in the baselines, with their assignments
+      - control: PCI-5.3.3.c
+        evidence_type: configurations
+        note: removable media scanning in the antivirus policy
+      - control: PCI-8.3.11.c
+        evidence_type: system-configuration-settings
+        note: >-
+          device compliance policies with their assignments; authenticators
+          are bound to the enrolled, compliant device of one user. Replaces the
+          2025 "8.3.11_MDM_Compliance" and "8.3.11_MDM_Android_Compliance"
+          screenshots.
+    note: >-
+      Replaces the "Win - Security Baseline - Microsoft Intune admin center.pdf"
+      and the macOS configuration exports. Settings catalog and baselines are
+      beta endpoints; v1.0 does not expose them.
+
+  - id: defender-endpoint-state
+    name: Defender for Endpoint protection state and detections
+    system: microsoft-defender
+    kind: api
+    cadence: quarterly
+    module: ce.collectors.microsoft.MicrosoftCollector
+    owner: Cybersecurity
+    config:
+      requests:
+        - name: managed_devices_protection
+          kind: graph
+          path: /beta/deviceManagement/managedDevices?$select=id,deviceName,operatingSystem,osVersion,complianceState,lastSyncDateTime,azureADDeviceId&$expand=windowsProtectionState&$top=999
+          fields: [id, deviceName, operatingSystem, osVersion, complianceState, lastSyncDateTime, azureADDeviceId, windowsProtectionState]
+        - name: onboarding
+          kind: hunting
+          query: DeviceInfo | summarize arg_max(Timestamp, OnboardingStatus, OSPlatform, DeviceType, MachineGroup) by DeviceName | project DeviceName, OnboardingStatus, OSPlatform, DeviceType, MachineGroup, LastSeen=Timestamp
+          timespan: P30D
+        - name: antivirus_detections_30d
+          kind: hunting
+          query: AlertInfo | where ServiceSource == "Microsoft Defender for Endpoint" | summarize Alerts=count() by DetectionSource, Category, Severity
+          timespan: P30D
+        - name: antivirus_events_30d
+          kind: hunting
+          query: DeviceEvents | where ActionType in ("AntivirusDetection", "AntivirusScanCompleted", "AntivirusDefinitionsUpdated") | summarize Events=count() by ActionType, bin(Timestamp, 1d) | order by Timestamp desc
+          timespan: P30D
+    satisfies:
+      - control: PCI-5.2.1.a
+        evidence_type: system-components
+        note: every onboarded device and every Intune device with its protection state
+      - control: PCI-5.2.2
+        evidence_type: configurations
+      - control: PCI-5.3.1.a
+        evidence_type: configurations
+        note: signature and engine versions, signatureUpdateOverdue per device
+      - control: PCI-5.3.1.b
+        evidence_type: configurations
+      - control: PCI-5.3.2.a
+        evidence_type: configurations
+        note: realTimeProtectionEnabled per device
+      - control: PCI-5.3.2.b
+        evidence_type: configurations
+      - control: PCI-5.3.2.c
+        evidence_type: configurations
+      - control: PCI-5.3.3.a
+        evidence_type: configurations
+      - control: PCI-5.3.3.b
+        evidence_type: configurations
+      - control: PCI-5.3.4
+        evidence_type: audit-logs
+        note: antivirus detection and scan events over the last 30 days
+      - control: PCI-5.3.5.a
+        evidence_type: configurations
+        note: tamperProtectionEnabled per device
+      - control: PCI-11.5.1.a
+        evidence_type: system-configurations
+        note: networkInspectionSystemEnabled per device; the thread says IDS/IPS is Defender, not the firewall
+      - control: PCI-11.5.1.b
+        evidence_type: system-configurations
+      - control: PCI-5.3.2.1.b
+        evidence_type: scan-results
+        note: AntivirusScanCompleted events and last full and quick scan dates per device
+      - control: PCI-5.2.3.c
+        evidence_type: system-components
+        note: >-
+          Supporting. The hunting DeviceInfo inventory with onboarding status is
+          the list of components; which of them are "not at risk" is a judgement
+          the periodic evaluation document records.
+      - control: PCI-11.5.1.1.a
+        evidence_type: configuration-settings
+        note: networkInspectionSystemEnabled and the ASR and Defender policies cover covert-channel detection on endpoints
+    note: >-
+      Replaces every Cortex XDR screenshot from 2025. Device state comes from
+      Intune's windowsProtectionState (beta); onboarding and detections from
+      Graph advanced hunting.
+
+  - id: keyvault-keys
+    name: Key Vault key and certificate inventory
+    system: azure
+    kind: api
+    cadence: quarterly
+    module: ce.collectors.microsoft.MicrosoftCollector
+    owner: Cloud
+    config:
+      requests:
+        - name: vaults
+          kind: keyvault
+    satisfies:
+      - control: PCI-3.5.1.a
+        evidence_type: documentation
+        note: key type, size, created and expiry per key; never material
+      - control: PCI-3.5.1.b
+        evidence_type: documentation
+      - control: PCI-3.6.1.1
+        evidence_type: documentation
+      - control: PCI-3.6.1.2.b
+        evidence_type: documentation
+        note: keys live in Key Vault (HSM-backed where kty ends in -HSM); this is the storage evidence
+      - control: PCI-4.2.1.1.b
+        evidence_type: inventory
+        note: certificate inventory for the certificates Key Vault holds
+    note: >-
+      Replaces the "KEK documentation from Azure" Word documents. Key Vault
+      Reader is data-plane; this reads metadata and the rotation policy.
+
+  - id: sentinel-monitoring
+    name: Sentinel analytics rules, incidents and log coverage
+    system: azure-monitor
+    kind: api
+    cadence: quarterly
+    module: ce.collectors.microsoft.MicrosoftCollector
+    owner: Cloud
+    config:
+      requests:
+        - name: analytics_rules
+          kind: arm
+          path: /subscriptions/<SUBSCRIPTION_ID>/resourceGroups/<SENTINEL_RESOURCE_GROUP>/providers/Microsoft.OperationalInsights/workspaces/<SENTINEL_WORKSPACE>/providers/Microsoft.SecurityInsights/alertRules?api-version=2024-03-01
+        # Incidents are summarised by KQL rather than listed: the quarter holds
+        # tens of thousands of them and the control asks whether they are
+        # reviewed and closed, not for every record.
+        - name: incidents_92d
+          kind: kql
+          workspace: *sentinel-ws
+          query: SecurityIncident | where TimeGenerated > ago(92d) | summarize arg_max(TimeGenerated, Status, Severity, Classification, Owner, ClosedTime, CreatedTime, Title) by IncidentNumber | summarize Incidents=count(), Closed=countif(Status == "Closed"), MedianHoursToClose=percentile(datetime_diff("hour", ClosedTime, CreatedTime), 50) by Severity, Status, Classification | order by Severity asc
+        - name: incidents_recent_sample
+          kind: kql
+          workspace: *sentinel-ws
+          query: SecurityIncident | where TimeGenerated > ago(92d) | summarize arg_max(TimeGenerated, Status, Severity, Classification, ClosedTime, CreatedTime, Title) by IncidentNumber | top 50 by CreatedTime desc | project IncidentNumber, Title, Severity, Status, Classification, CreatedTime, ClosedTime
+        - name: data_connectors
+          kind: arm
+          path: /subscriptions/<SUBSCRIPTION_ID>/resourceGroups/<SENTINEL_RESOURCE_GROUP>/providers/Microsoft.OperationalInsights/workspaces/<SENTINEL_WORKSPACE>/providers/Microsoft.SecurityInsights/dataConnectors?api-version=2024-03-01
+        - name: workspace
+          kind: arm
+          path: /subscriptions/<SUBSCRIPTION_ID>/resourceGroups/<SENTINEL_RESOURCE_GROUP>/providers/Microsoft.OperationalInsights/workspaces/<SENTINEL_WORKSPACE>?api-version=2023-09-01
+        - name: table_retention
+          kind: arm
+          path: /subscriptions/<SUBSCRIPTION_ID>/resourceGroups/<SENTINEL_RESOURCE_GROUP>/providers/Microsoft.OperationalInsights/workspaces/<SENTINEL_WORKSPACE>/tables?api-version=2023-09-01
+          fields: [name, properties]
+        - name: log_sources_30d
+          kind: kql
+          workspace: *sentinel-ws
+          query: union withsource=T * | where TimeGenerated > ago(30d) | summarize Rows=count(), Earliest=min(TimeGenerated), Latest=max(TimeGenerated) by T | order by Rows desc
+        - name: firewall_logs_30d
+          kind: kql
+          workspace: *sentinel-ws
+          query: CommonSecurityLog | where TimeGenerated > ago(30d) | summarize Rows=count(), Latest=max(TimeGenerated) by DeviceVendor, DeviceProduct, DeviceName | order by Rows desc
+        - name: change_tracking_30d
+          kind: kql
+          workspace: *sentinel-ws
+          query: ConfigurationChange | where TimeGenerated > ago(30d) | summarize Changes=count(), Latest=max(TimeGenerated) by Computer, ConfigChangeType | order by Changes desc
+        - name: time_sync_sources
+          kind: kql
+          workspace: *sentinel-ws
+          query: Heartbeat | where TimeGenerated > ago(7d) | summarize arg_max(TimeGenerated, OSType, Version) by Computer | project Computer, OSType, LastHeartbeat=TimeGenerated
+        # ---- Requirement 10 event evidence, scoped to the 2025 CDE sample ----
+        # Last year's 10.2.x evidence was 15,000 Syslog rows from one firewall
+        # and a PDF of screenshots. These show, per CDE component, that each
+        # event class is being logged, with counts rather than a sample.
+        - name: cde_audit_coverage_30d
+          kind: kql
+          workspace: *sentinel-ws
+          query: "let cde = dynamic(['CDE-HOST-04','CDE-HOST-05','CDE-HOST-06','CDE-HOST-02','CDE-HOST-03','CDE-HOST-07','CDE-HOST-08','CDE-HOST-09','CDE-HOST-10','CDE-HOST-11','THIN-CLIENT-20','THIN-CLIENT-21','FW-01','FW-02','FW-03','FW-04','FW-05','FW-06']); union SecurityEvent, Syslog, Event, CommonSecurityLog | where TimeGenerated > ago(30d) | extend Host = coalesce(Computer, DeviceName) | where toupper(Host) has_any (cde) | summarize Rows=count(), Earliest=min(TimeGenerated), Latest=max(TimeGenerated), Tables=make_set(Type) by Host | order by Host asc"
+        - name: admin_actions_30d
+          kind: kql
+          workspace: *sentinel-ws
+          query: "let cde = dynamic(['CDE-HOST-04','CDE-HOST-05','CDE-HOST-06','CDE-HOST-02','CDE-HOST-03','CDE-HOST-07','CDE-HOST-08','CDE-HOST-09','CDE-HOST-10','CDE-HOST-11','THIN-CLIENT-20','THIN-CLIENT-21','FW-01','FW-02','FW-03','FW-04','FW-05','FW-06']); SecurityEvent | where TimeGenerated > ago(30d) | where toupper(Computer) has_any (cde) | where EventID in (4672, 4673, 4674, 4688) | summarize Events=count(), Accounts=dcount(Account) by Computer, EventID, Activity | order by Computer asc"
+        - name: azure_admin_operations_30d
+          kind: kql
+          workspace: *sentinel-ws
+          query: AzureActivity | where TimeGenerated > ago(30d) | where OperationNameValue !endswith "/read" and ActivityStatusValue == "Success" | summarize Operations=count() by Caller, OperationNameValue | top 100 by Operations desc
+        - name: audit_log_queries_30d
+          kind: kql
+          workspace: *sentinel-ws
+          query: LAQueryLogs | where TimeGenerated > ago(30d) | summarize Queries=count(), Last=max(TimeGenerated) by AADEmail, RequestClientApp | order by Queries desc
+        - name: invalid_access_30d
+          kind: kql
+          workspace: *sentinel-ws
+          query: "let cde = dynamic(['CDE-HOST-04','CDE-HOST-05','CDE-HOST-06','CDE-HOST-02','CDE-HOST-03','CDE-HOST-07','CDE-HOST-08','CDE-HOST-09','CDE-HOST-10','CDE-HOST-11','THIN-CLIENT-20','THIN-CLIENT-21','FW-01','FW-02','FW-03','FW-04','FW-05','FW-06']); SecurityEvent | where TimeGenerated > ago(30d) | where toupper(Computer) has_any (cde) | where EventID in (4625, 4771, 4776, 4740) | summarize Failures=count(), Accounts=dcount(Account) by Computer, EventID, Activity | order by Computer asc"
+        - name: entra_signin_failures_30d
+          kind: kql
+          workspace: *sentinel-ws
+          query: SigninLogs | where TimeGenerated > ago(30d) | where ResultType != "0" | summarize Failures=count(), Users=dcount(UserPrincipalName) by ResultType, ResultDescription | top 25 by Failures desc
+        - name: identity_changes_30d
+          kind: kql
+          workspace: *sentinel-ws
+          query: "let cde = dynamic(['CDE-HOST-04','CDE-HOST-05','CDE-HOST-06','CDE-HOST-02','CDE-HOST-03','CDE-HOST-07','CDE-HOST-08','CDE-HOST-09','CDE-HOST-10','CDE-HOST-11','THIN-CLIENT-20','THIN-CLIENT-21','FW-01','FW-02','FW-03','FW-04','FW-05','FW-06']); SecurityEvent | where TimeGenerated > ago(30d) | where toupper(Computer) has_any (cde) | where EventID in (4720, 4722, 4723, 4724, 4725, 4726, 4728, 4729, 4732, 4733, 4738, 4740, 4756, 4757, 4767) | summarize Events=count() by Computer, EventID, Activity | order by Computer asc"
+        - name: entra_directory_changes_30d
+          kind: kql
+          workspace: *sentinel-ws
+          query: AuditLogs | where TimeGenerated > ago(30d) | where Category in ("UserManagement", "GroupManagement", "RoleManagement", "Policy") | summarize Events=count() by Category, OperationName | order by Category asc, Events desc
+        - name: audit_log_integrity_30d
+          kind: kql
+          workspace: *sentinel-ws
+          query: "let cde = dynamic(['CDE-HOST-04','CDE-HOST-05','CDE-HOST-06','CDE-HOST-02','CDE-HOST-03','CDE-HOST-07','CDE-HOST-08','CDE-HOST-09','CDE-HOST-10','CDE-HOST-11','THIN-CLIENT-20','THIN-CLIENT-21','FW-01','FW-02','FW-03','FW-04','FW-05','FW-06']); SecurityEvent | where TimeGenerated > ago(30d) | where toupper(Computer) has_any (cde) | where EventID in (1100, 1102, 1104, 1105, 4608, 4719, 4817) | summarize Events=count() by Computer, EventID, Activity | order by Computer asc"
+        - name: system_object_changes_30d
+          kind: kql
+          workspace: *sentinel-ws
+          query: "let cde = dynamic(['CDE-HOST-04','CDE-HOST-05','CDE-HOST-06','CDE-HOST-02','CDE-HOST-03','CDE-HOST-07','CDE-HOST-08','CDE-HOST-09','CDE-HOST-10','CDE-HOST-11','THIN-CLIENT-20','THIN-CLIENT-21','FW-01','FW-02','FW-03','FW-04','FW-05','FW-06']); union SecurityEvent, Event | where TimeGenerated > ago(30d) | where toupper(Computer) has_any (cde) | where EventID in (4697, 4698, 4699, 4702, 7045, 4657) | summarize Events=count() by Computer, EventID, Type | order by Computer asc"
+        - name: log_detail_sample
+          kind: kql
+          workspace: *sentinel-ws
+          query: "let cde = dynamic(['CDE-HOST-04','CDE-HOST-05','CDE-HOST-06','CDE-HOST-02','CDE-HOST-03','CDE-HOST-07','CDE-HOST-08','CDE-HOST-09','CDE-HOST-10','CDE-HOST-11','THIN-CLIENT-20','THIN-CLIENT-21','FW-01','FW-02','FW-03','FW-04','FW-05','FW-06']); SecurityEvent | where TimeGenerated > ago(7d) | where toupper(Computer) has_any (cde) | where EventID in (4624, 4625, 4672, 4720, 4726, 1102) | project TimeGenerated, Computer, Account, EventID, Activity, LogonType, IpAddress, WorkstationName, Status | take 60"
+        - name: time_changes_30d
+          kind: kql
+          workspace: *sentinel-ws
+          query: "let cde = dynamic(['CDE-HOST-04','CDE-HOST-05','CDE-HOST-06','CDE-HOST-02','CDE-HOST-03','CDE-HOST-07','CDE-HOST-08','CDE-HOST-09','CDE-HOST-10','CDE-HOST-11','THIN-CLIENT-20','THIN-CLIENT-21','FW-01','FW-02','FW-03','FW-04','FW-05','FW-06']); SecurityEvent | where TimeGenerated > ago(30d) | where toupper(Computer) has_any (cde) | where EventID == 4616 | project TimeGenerated, Computer, Account, PreviousTime, NewTime, ProcessName | take 100"
+        # ---- FIM: the SOC's own 2025 query, widened from one day to the month ----
+        - name: fim_file_changes_30d
+          kind: kql
+          workspace: *sentinel-ws
+          query: ConfigurationChange | where TimeGenerated > ago(30d) | where ConfigChangeType has 'Files' | extend extension = split(Name, '.')[-1] | extend filePath = strcat_array(array_slice(split(FileSystemPath, '\\'), 0, -2), '\\') | where Name != 'resprihmstaticdb.ebd' | where Computer != 'EXCLUDED-HOST-03' | where Computer != 'EXCLUDED-HOST-01' | where Computer != 'EXCLUDED-HOST-02' | where filePath !has 'prefetch' and extension !has 'pf' | summarize Changes=count(), Files=dcount(FileSystemPath), Latest=max(TimeGenerated) by Computer, ChangeCategory | order by Computer asc
+        - name: fim_recent_sample
+          kind: kql
+          workspace: *sentinel-ws
+          query: ConfigurationChange | where TimeGenerated > ago(30d) | where ConfigChangeType has 'Files' | project TimeGenerated, Computer, ChangeCategory, FileSystemPath, Size, PreviousSize, FileContentChecksum | top 50 by TimeGenerated desc
+        - name: fim_data_collection_rules
+          kind: arg
+          query: Resources | where type =~ 'microsoft.insights/datacollectionrules' | project name, resourceGroup, kind, dataSources=properties.dataSources, destinations=properties.destinations
+        # ---- who can read the logs, and where they are exported ----
+        - name: workspace_role_assignments
+          kind: arm
+          path: /subscriptions/<SUBSCRIPTION_ID>/resourceGroups/<SENTINEL_RESOURCE_GROUP>/providers/Microsoft.OperationalInsights/workspaces/<SENTINEL_WORKSPACE>/providers/Microsoft.Authorization/roleAssignments?api-version=2022-04-01
+        - name: data_exports
+          kind: arm
+          path: /subscriptions/<SUBSCRIPTION_ID>/resourceGroups/<SENTINEL_RESOURCE_GROUP>/providers/Microsoft.OperationalInsights/workspaces/<SENTINEL_WORKSPACE>/dataExports?api-version=2023-09-01
+    satisfies:
+      - control: PCI-10.2.1.1
+        evidence_type: log-data
+        note: >-
+          Supporting. Access to cardholder data is application-level; the
+          server-side object access and logon events are what the platform logs.
+      - control: PCI-10.2.1.2
+        evidence_type: log-data
+        note: privileged-use events on CDE servers and Azure write operations by caller
+      - control: PCI-10.2.1.3
+        evidence_type: log-data
+        note: LAQueryLogs (workspace query audit) plus audit-log clear and policy-change events
+      - control: PCI-10.2.1.4
+        evidence_type: log-data
+        note: failed logons and lockouts on CDE servers, failed Entra sign-ins
+      - control: PCI-10.2.1.5
+        evidence_type: log-data
+        note: account and group management events, Entra directory changes
+      - control: PCI-10.2.1.6
+        evidence_type: log-data
+        note: audit log cleared, service started or stopped, audit policy changed
+      - control: PCI-10.2.1.7
+        evidence_type: log-data
+        note: services, scheduled tasks and registry objects created or deleted
+      - control: PCI-10.2.2
+        evidence_type: log-data
+        note: log_detail_sample carries user, event type, time, result, origin and affected resource
+      - control: PCI-10.3.1
+        evidence_type: system-configurations-and-privileges
+        note: role assignments at workspace scope are who can read the logs
+      - control: PCI-10.3.2
+        evidence_type: system-configurations-and-privileges
+        note: retention and data export configuration; the workspace is append-only to writers
+      - control: PCI-10.6.3.a
+        evidence_type: system-configurations
+        note: system time change events on CDE servers (4616)
+      - control: PCI-11.5.2.b
+        evidence_type: results-from-monitoring
+        note: the SOC's FIM query over the month, with a sample of file changes
+      - control: PCI-10.4.1.1
+        evidence_type: log-review-mechanisms
+        note: the analytics rules are the automated review mechanism
+      - control: PCI-10.4.2.b
+        evidence_type: results-of-log-reviews
+      - control: PCI-10.4.2.1.a
+        evidence_type: results-of-log-reviews
+      - control: PCI-10.4.2.1.b
+        evidence_type: results-of-log-reviews
+        note: incidents raised and closed in the quarter
+      - control: PCI-10.5.1.a
+        evidence_type: configurations
+        note: workspace and per-table retention
+      - control: PCI-10.5.1.b
+        evidence_type: configurations
+      - control: PCI-10.3.3
+        evidence_type: backup-configurations
+        note: central collection into the workspace; row counts per source over 30 days
+      - control: PCI-11.5.1.c
+        evidence_type: system-configurations
+        note: firewall logs arriving by device, and the rules that alert on them
+      - control: PCI-11.5.2.a
+        evidence_type: settings
+        note: Change Tracking ConfigurationChange rows per computer
+      - control: PCI-10.3.4
+        evidence_type: system-settings
+    note: >-
+      Replaces the 2025 Sentinel screenshots. table_retention needs Log
+      Analytics Reader on the workspace; until that lands it records a 403
+      and the rest of the snapshot stands.
+
+  - id: azure-resource-configuration
+    name: Azure resource configuration via Resource Graph
+    system: azure
+    kind: api
+    cadence: quarterly
+    module: ce.collectors.microsoft.MicrosoftCollector
+    owner: Cloud
+    config:
+      requests:
+        - name: web_apps_tls
+          kind: arg
+          query: Resources | where type =~ 'microsoft.web/sites' | project name, resourceGroup, kind, httpsOnly=properties.httpsOnly, minTlsVersion=properties.siteConfig.minTlsVersion, ftpsState=properties.siteConfig.ftpsState, state=properties.state, tags
+        - name: front_door_endpoints
+          kind: arg
+          query: Resources | where type startswith 'microsoft.cdn/profiles' | project name, type, resourceGroup, sku=sku.name, properties
+        - name: sql_servers
+          kind: arg
+          query: Resources | where type =~ 'microsoft.sql/servers' | project name, resourceGroup, minimalTlsVersion=properties.minimalTlsVersion, publicNetworkAccess=properties.publicNetworkAccess, administrators=properties.administrators
+        - name: storage_accounts
+          kind: arg
+          query: Resources | where type =~ 'microsoft.storage/storageaccounts' | project name, resourceGroup, httpsOnly=properties.supportsHttpsTrafficOnly, minTls=properties.minimumTlsVersion, publicAccess=properties.allowBlobPublicAccess, networkDefault=properties.networkAcls.defaultAction
+        - name: network_security_groups
+          kind: arg
+          query: Resources | where type =~ 'microsoft.network/networksecuritygroups' | project name, resourceGroup, rules=properties.securityRules
+        - name: azure_firewalls
+          kind: arg
+          query: Resources | where type in~ ('microsoft.network/azurefirewalls','microsoft.network/firewallpolicies') | project name, type, resourceGroup, properties
+        - name: waf_policies
+          kind: arg
+          query: Resources | where type =~ 'microsoft.network/frontdoorwebapplicationfirewallpolicies' or type =~ 'microsoft.cdn/cdnwebapplicationfirewallpolicies' | project name, type, resourceGroup, mode=properties.policySettings.mode, state=properties.policySettings.enabledState, managedRules=properties.managedRules
+        - name: environments
+          kind: arg
+          query: ResourceContainers | where type =~ 'microsoft.resources/subscriptions/resourcegroups' | project name, subscriptionId, tags
+        # The cloud CDE has no Azure Firewall, NSGs or WAF (Cloud team, 2 Oct
+        # 2026). Its network security controls are PaaS-native, so these are
+        # the rulesets: who may reach each web app, SQL server and storage
+        # account, and which traffic stays on private endpoints.
+        - name: web_app_access_restrictions
+          kind: arm_each
+          query: Resources | where type =~ 'microsoft.web/sites' | project id, name, resourceGroup
+          path: "{id}/config/web?api-version=2023-12-01"
+          fields: [name, properties]
+        - name: web_app_network
+          kind: arg
+          query: Resources | where type =~ 'microsoft.web/sites' | project name, resourceGroup, publicNetworkAccess=properties.publicNetworkAccess, vnetSubnet=properties.virtualNetworkSubnetId, vnetRouteAll=properties.vnetRouteAllEnabled, privateEndpoints=properties.privateEndpointConnections
+        - name: sql_firewall_rules
+          kind: arm_each
+          query: Resources | where type =~ 'microsoft.sql/servers' | project id, name, resourceGroup
+          path: "{id}/firewallRules?api-version=2021-11-01"
+        - name: sql_vnet_rules
+          kind: arm_each
+          query: Resources | where type =~ 'microsoft.sql/servers' | project id, name, resourceGroup
+          path: "{id}/virtualNetworkRules?api-version=2021-11-01"
+        - name: private_endpoints
+          kind: arg
+          query: Resources | where type =~ 'microsoft.network/privateendpoints' | project name, resourceGroup, subnet=properties.subnet.id, target=properties.privateLinkServiceConnections[0].properties.privateLinkServiceId, groupIds=properties.privateLinkServiceConnections[0].properties.groupIds, state=properties.privateLinkServiceConnections[0].properties.privateLinkServiceConnectionState.status
+        - name: virtual_networks
+          kind: arg
+          query: Resources | where type =~ 'microsoft.network/virtualnetworks' | project name, resourceGroup, addressSpace=properties.addressSpace.addressPrefixes, subnets=properties.subnets
+        - name: route_tables
+          kind: arg
+          query: Resources | where type =~ 'microsoft.network/routetables' | project name, resourceGroup, routes=properties.routes
+        - name: storage_network_rules
+          kind: arg
+          query: Resources | where type =~ 'microsoft.storage/storageaccounts' | project name, resourceGroup, networkAcls=properties.networkAcls, publicNetworkAccess=properties.publicNetworkAccess
+    satisfies:
+      - control: PCI-1.2.1.a
+        evidence_type: configuration-settings
+        note: the cloud rulesets are App Service access restrictions, SQL firewall and VNet rules, storage network ACLs and private endpoints
+      - control: PCI-1.2.1.b
+        evidence_type: configuration-settings
+      - control: PCI-1.2.6.a
+        evidence_type: configuration-settings
+      - control: PCI-1.2.6.b
+        evidence_type: configuration-settings
+      - control: PCI-1.3.1.a
+        evidence_type: configurations
+      - control: PCI-1.3.1.b
+        evidence_type: configurations
+      - control: PCI-1.3.2.a
+        evidence_type: configurations
+      - control: PCI-1.3.2.b
+        evidence_type: configurations
+      - control: PCI-1.4.1.a
+        evidence_type: configuration-standards
+      - control: PCI-1.4.2
+        evidence_type: configurations
+        note: public network access flags and private endpoints are the trusted/untrusted boundary for PaaS
+      - control: PCI-1.2.8
+        evidence_type: configuration-files
+        note: Azure RBAC on the resource groups governs who can change these settings
+      - control: PCI-6.5.3.c
+        evidence_type: configurations
+        note: resource groups and tags separate production from pre-production
+      - control: PCI-4.2.1.b
+        evidence_type: system-configurations
+        note: TLS minimums and HTTPS-only on every web app, SQL server and storage account
+      - control: PCI-6.4.2
+        evidence_type: configurations
+        note: WAF policy mode and rules; empty until the networking resource groups are in scope
+    note: >-
+      Replaces the Cloud configuration screenshots. The network_security_groups,
+      azure_firewalls and waf_policies tables return nothing until Reader
+      covers the networking resource groups; the artifact shows the query ran
+      and what it saw, so an empty table is itself a record.
+
+  - id: azure-sql-data-protection
+    name: Azure SQL encryption, classification, masking and auditing
+    system: azure
+    kind: api
+    cadence: quarterly
+    module: ce.collectors.microsoft.MicrosoftCollector
+    owner: Cloud
+    config:
+      requests:
+        - name: databases
+          kind: arg
+          query: Resources | where type =~ 'microsoft.sql/servers/databases' and name !~ 'master' | project id, name, resourceGroup, server=tostring(split(id, '/')[8]), status=properties.status, tier=sku.tier, zoneRedundant=properties.zoneRedundant
+        - name: transparent_data_encryption
+          kind: arm_each
+          query: Resources | where type =~ 'microsoft.sql/servers/databases' and name !~ 'master' | project id, name, resourceGroup
+          path: "{id}/transparentDataEncryption/current?api-version=2021-11-01"
+          fields: [name, properties]
+        # Azure SQL's built-in Data Discovery and Classification: which columns
+        # the classifier labelled, and with what. An empty result on a database
+        # is the evidence that it holds no account data.
+        - name: sensitivity_labels
+          kind: arm_each
+          query: Resources | where type =~ 'microsoft.sql/servers/databases' and name !~ 'master' | project id, name, resourceGroup
+          path: "{id}/currentSensitivityLabels?api-version=2021-11-01"
+        - name: recommended_sensitivity_labels
+          kind: arm_each
+          query: Resources | where type =~ 'microsoft.sql/servers/databases' and name !~ 'master' | project id, name, resourceGroup
+          path: "{id}/recommendedSensitivityLabels?api-version=2021-11-01"
+        - name: data_masking
+          kind: arm_each
+          query: Resources | where type =~ 'microsoft.sql/servers/databases' and name !~ 'master' | project id, name, resourceGroup
+          path: "{id}/dataMaskingPolicies/Default?api-version=2021-11-01"
+          fields: [name, properties]
+        - name: database_auditing
+          kind: arm_each
+          query: Resources | where type =~ 'microsoft.sql/servers/databases' and name !~ 'master' | project id, name, resourceGroup
+          path: "{id}/auditingSettings/default?api-version=2021-11-01"
+          fields: [name, properties]
+        - name: server_auditing
+          kind: arm_each
+          query: Resources | where type =~ 'microsoft.sql/servers' | project id, name, resourceGroup
+          path: "{id}/auditingSettings/default?api-version=2021-11-01"
+          fields: [name, properties]
+        - name: server_administrators
+          kind: arm_each
+          query: Resources | where type =~ 'microsoft.sql/servers' | project id, name, resourceGroup
+          path: "{id}/administrators?api-version=2021-11-01"
+        - name: server_encryption_protector
+          kind: arm_each
+          query: Resources | where type =~ 'microsoft.sql/servers' | project id, name, resourceGroup
+          path: "{id}/encryptionProtector?api-version=2021-11-01"
+    satisfies:
+      - control: PCI-3.5.1.c
+        evidence_type: implemented-controls
+        note: TDE state per database and the encryption protector (service-managed or customer key) per server
+      - control: PCI-3.5.1.2.a
+        evidence_type: encryption-processes
+        note: TDE is database-level encryption of the data at rest; whether disk-level encryption is used alone is answered here
+      - control: PCI-3.3.1.a
+        evidence_type: system-configurations
+        note: classification labels show where, if anywhere, account data columns exist
+      - control: PCI-3.3.2
+        evidence_type: data-stores
+      - control: PCI-3.3.3.b
+        evidence_type: data-stores
+      - control: PCI-3.4.1.b
+        evidence_type: system-configurations
+        note: dynamic data masking rules on classified columns
+      - control: PCI-10.2.1.1
+        evidence_type: audit-log-configurations
+        note: SQL auditing enabled per database and server is the configuration that records access to account data
+    note: >-
+      Requirement 3 for the Azure data tier without a discovery product: Azure
+      SQL's own classifier, TDE, masking and auditing, read through ARM with
+      Reader. No row data is read.
+
+  - id: azure-topology
+    name: Azure topology diagram, generated from Resource Graph
+    system: azure
+    kind: api
+    cadence: quarterly
+    module: ce.collectors.azure_topology.AzureTopologyCollector
+    owner: Cloud
+    config:
+      scope_tag: CDE
+      # Groups that are part of the CDE but do not carry the tag yet. Each is
+      # labelled "in scope by configuration" on the diagram until Cloud tags
+      # it; the tag is the scope statement, this list is the stop-gap.
+      include_groups: []
+      # Friendly names for the per-landing-zone pages. A group without one is
+      # titled by its name.
+      # Fictional resource groups. FILL IN with your own.
+      labels:
+        rg-prod-giftportal-01: Gift Portal
+        rg-prod-paymentportal-01: Payment Portal
+        rg-prod-myaccount-01: My Account
+        rg-prod-donationservice-01: Donation Service
+        rg-donationplatform-prod-eastus: Donation Platform
+        rg-prod-donorhub-01: Donor Hub
+      # Sign-off printed on a group's page in place of the blanks. A review
+      # covers the diagram as it stood on that date: clear the entry when the
+      # group's topology changes, until Cloud has reviewed it again.
+      # FILL IN, one entry per reviewed group, for example:
+      #   rg-prod-example-01: {reviewed_by: <REVIEWER NAME>, reviewed_on: "YYYY-MM-DD"}
+      reviews: {}
+    satisfies:
+      - control: PCI-1.2.3.a
+        evidence_type: diagrams
+        note: >-
+          Generated current-state diagram of the in-scope Azure estate. The
+          reviewed master diagram stays authoritative; this proves it is
+          still accurate each quarter.
+    note: >-
+      Resource groups tagged CDE, their subnets, services and private
+      endpoints, rendered to SVG with the data beside it.

@@ -1,0 +1,36 @@
+# What the Microsoft evidence app can actually read, from the tokens Entra
+# issues to it. Run after a permissions change to compare the ticket against
+# reality: Graph roles from the token's `roles` claim, Azure role assignments
+# that name the service principal, the subscriptions, workspaces and vaults
+# it can see. Reads only; prints a JSON report to the job summary.
+name: azure-diagnostics
+
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    environment: "*"
+    env:
+      AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      CE_GRAPH_CLIENT_ID: ${{ vars.CE_GRAPH_CLIENT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install pyyaml jsonschema certifi
+      - name: Diagnose
+        run: |
+          set -o pipefail
+          python cli.py azure-diag 2>&1 | tee diag.json
+      - name: Summarise
+        if: always()
+        run: |
+          { echo "## Microsoft evidence app: what it can read"; echo; echo '```json'; cat diag.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

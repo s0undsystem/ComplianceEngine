@@ -1,0 +1,54 @@
+# Read-only listing of any folder in the evidence library, for looking at
+# prior years from the only place that holds the store credential.
+name: store-ls
+
+on:
+  workflow_dispatch:
+    inputs:
+      path:
+        description: "Folder path from the library root"
+        required: true
+        default: "Compliance/Audit and Evidence/PCI DSS Audit"
+      depth:
+        description: "Recursion depth"
+        default: "3"
+      library:
+        description: "Document library name (blank = the evidence store's)"
+        default: ""
+      drives:
+        description: "List the site's document libraries instead"
+        type: boolean
+        default: false
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  ls:
+    runs-on: ubuntu-latest
+    environment: "*"
+    env:
+      AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      SHAREPOINT_CLIENT_ID: ${{ vars.SHAREPOINT_CLIENT_ID }}
+      SHAREPOINT_SITE: ${{ vars.SHAREPOINT_SITE }}
+      SHAREPOINT_LIBRARY: ${{ vars.SHAREPOINT_LIBRARY }}
+      SHAREPOINT_ROOT: ${{ vars.SHAREPOINT_ROOT }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install pyyaml jsonschema certifi
+      - name: List
+        run: |
+          args=(store-ls "${{ inputs.path }}" --depth "${{ inputs.depth }}")
+          [ -n "${{ inputs.library }}" ] && args+=(--library "${{ inputs.library }}")
+          [ "${{ inputs.drives }}" = "true" ] && args+=(--drives)
+          python cli.py "${args[@]}" | tee listing.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: listing
+          path: listing.json
+          retention-days: 2

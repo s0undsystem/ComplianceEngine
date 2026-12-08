@@ -1,0 +1,61 @@
+# never commit credentials
+.env
+.env.*
+!.env.example
+*.token
+
+# raw Asana dumps: unreviewed third-party content, may contain licensed text
+.asana-dump/
+*.asana-dump.json
+
+# verbatim QSA workbook text: licensed PCI DSS wording plus the assessor's own
+# proprietary guidance. Kept on disk so a human can write paraphrase against it.
+# NEVER commit this.
+.qsa-verbatim/
+*QSA_Task_List*.csv
+*QSA_Task_List*.xlsx
+
+# human-review artifacts, regenerated on every import
+import-review.md
+source-review.md
+
+# connection state: tenant/site/drive ids, refreshed by `cli.py connect`
+.connections.json
+
+# NOTE: evidence-manifest.json is deliberately NOT ignored. It is the record
+# of every artifact digest, and committing it is what makes the evidence
+# tamper-evident - git's history is the notary.
+
+# derived views, rebuilt from the tree by `heatmap` and `app`
+coverage.html
+app.html
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.coverage
+
+# editors / os
+.DS_Store
+.idea/
+.vscode/
+
+# private keys live in ~/.config/ce and workflow secrets, never here
+*.key
+*.pem
+!certs/*.crt
+
+# local config and secrets of any shape
+secrets/
+*.secret
+*.pfx
+*.p12
+*.local.json
+*.local.yaml
+.envrc

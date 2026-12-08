@@ -1,0 +1,41 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://ce.internal/schemas/mapping.schema.json",
+  "title": "Compliance Engine crosswalk edge",
+  "description": "A directed crosswalk claim: satisfying 'from' contributes to 'to'.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "from",
+    "to",
+    "relation",
+    "source"
+  ],
+  "properties": {
+    "from": {
+      "type": "string",
+      "pattern": "^[A-Z0-9]+-[A-Za-z0-9._-]+$"
+    },
+    "to": {
+      "type": "string",
+      "pattern": "^[A-Z0-9]+-[A-Za-z0-9._-]+$"
+    },
+    "relation": {
+      "type": "string",
+      "enum": [
+        "satisfies",
+        "partially-satisfies",
+        "related"
+      ],
+      "description": "'related' is terminal: coverage traversal reports it but never chains through it."
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Who asserted this mapping (QSA, published crosswalk, us)."
+    },
+    "note": {
+      "type": "string"
+    }
+  }
+}

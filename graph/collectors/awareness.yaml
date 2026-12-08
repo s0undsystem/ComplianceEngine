@@ -1,0 +1,37 @@
+# Security awareness and phishing simulation - Requirement 12.6.
+#
+# Mimecast Awareness Training through API 2.0. The application is scoped to
+# that one product (everything else returns app_forbidden), which is the
+# least privilege this evidence needs.
+collectors:
+
+  - id: mimecast-phishing-simulations
+    name: Mimecast phishing simulations and awareness programme records
+    system: phishing-sim
+    kind: api
+    cadence: quarterly
+    module: ce.collectors.mimecast.MimecastCollector
+    owner: Cybersecurity
+    config:
+      requests:
+        - name: campaigns
+          kind: post
+          path: /api/awareness-training/phishing/campaign/get-campaign
+        - name: campaign_results
+          kind: per_campaign
+          campaigns: campaigns
+          path: /api/awareness-training/phishing/campaign/get-user-data
+        - name: safe_score
+          kind: post
+          path: /api/awareness-training/company/get-safe-score-details
+    satisfies:
+      - control: PCI-12.6.3.1
+        evidence_type: security-awareness-training-content
+        note: phishing campaigns with the templates and educational landing page used; the content that addresses phishing
+      - control: PCI-12.6.3.a
+        evidence_type: security-awareness-program-records
+        note: per-user campaign outcomes with training modules assigned and completed, and safe-score coverage of every person
+    note: >-
+      Replaces the phishing-platform screenshots and exports. Campaign names
+      say whether a campaign was a test of the tooling or a run against staff;
+      the review reads them, the collector does not judge them.

@@ -1,0 +1,253 @@
+# FILL IN: every URL and site name below is a fictional placeholder, and
+# "GiveFlow" is a fictional hosted-checkout provider. Replace with your own
+# payment pages and provider.
+# Payment page script inventory - Requirement 6.4.3.
+#
+# The `authorized` list below IS the inventory 6.4.3 asks for: every script
+# permitted on a payment page, with written justification for why it is
+# necessary. Keeping it here rather than in a spreadsheet means adding a script
+# to a payment page is a reviewable diff - which is the "method implemented to
+# confirm that each script is authorized" the procedure asks for, not a
+# description of one.
+#
+# The collector compares what is actually served against this list. Anything
+# unlisted fails the run.
+#
+# NOT a tamper-detection mechanism. 11.6.1 wants configuration settings from a
+# mechanism that alerts on unauthorized modification and a person who can
+# demonstrate them - that is the Source Defense console, and this does not
+# replace it.
+collectors:
+
+  # Switch on at GiveFlow go-live, when the donate pages stop being payment
+  # pages and become redirect hosts. Until then payment-page-scripts is the
+  # evidence; after, this is, and 6.4.3 / 11.6.1 read Not Applicable from the
+  # effective_from date on those controls.
+  - id: web-redirect-to-giveflow
+    name: Donation pages redirect fully to GiveFlow
+    system: internal-apps
+    kind: api
+    cadence: quarterly
+    enabled: false
+    module: ce.collectors.web_redirect.RedirectCollector
+    owner: Web & Mobile
+    config:
+      pages:
+        - https://donate.example.net/
+        - https://donate.example.org/
+        - https://account.example.org/
+        - https://payment.example.com/
+        - https://payment.example.org/   # added 23 Oct 2026: Payment Portal on a example.org name, same build as payment.example.com
+      # Hosts the donor must land on. Add the custom donation domain here if
+      # GiveFlow is served under one of ours (a CNAME), otherwise every link
+      # will read as leaving for the wrong place.
+      provider_domains:
+        - giveflow.example
+    satisfies:
+      - control: PCI-6.4.3.b
+        evidence_type: configurations
+        note: evidence for the not-applicable determination, not for the control
+      - control: PCI-11.6.1.a
+        evidence_type: configurations
+        note: evidence for the not-applicable determination, not for the control
+      - control: PCI-11.6.1.d
+        evidence_type: configurations
+        note: evidence for the not-applicable determination, not for the control
+      - control: PCI-11.5.2.b
+        evidence_type: system-settings
+        note: >-
+          Supporting. The redirect target recorded each quarter is the
+          change-detection on the one thing that matters on a redirect host.
+    note: >-
+      Proves two facts on every page: it is not a payment page (no card
+      fields, no iframe, no provider script) and every donate link ends on
+      the provider. Either failing is a finding.
+
+  - id: payment-page-scripts
+    name: Scripts served on payment pages
+    system: internal-apps
+    kind: api
+    cadence: quarterly
+    module: ce.collectors.client_side_scripts.PaymentPageScriptCollector
+    owner: Web & Mobile
+    config:
+      expect_monitor: source-defense
+      pages:
+        - https://donate.example.net/
+        - https://donate.example.org/
+        - https://account.example.org/
+        - https://payment.example.com/
+        - https://payment.example.org/   # added 23 Oct 2026: Payment Portal on a example.org name, same build as payment.example.com
+      # donationapi and paymentapi are deliberately absent. 6.4.3 and 11.6.1
+      # govern scripts that run in a CONSUMER'S BROWSER on a payment page; an
+      # API endpoint renders nothing and has no consumer browser. Both remain
+      # in scope for 4.2.1 transit encryption, which is where they are scanned.
+
+      # JUSTIFICATION IS THE POINT. A `match` with a vague justification is
+      # worse than no entry - it launders an unreviewed script into the
+      # inventory. Web & Mobile owns the wording of each line below.
+      authorized:
+        - match: /_next/static/
+          justification: >-
+            First-party application bundle emitted by the Next.js build from
+            our own repository. Filenames are content-hashed and change every
+            deployment, so the path prefix is matched rather than each file.
+          owner: Web & Mobile
+
+        - match: /_buildManifest.js
+          justification: Next.js build manifest, first-party, same origin.
+          owner: Web & Mobile
+
+        - match: /_ssgManifest.js
+          justification: Next.js static-generation manifest, first-party.
+          owner: Web & Mobile
+
+        - match: "inline:"
+          justification: >-
+            Inline blocks emitted by the Next.js build - hydration bootstrap
+            and the queue that loads beforeInteractive scripts. Their content
+            hash changes every deployment, so they are authorized as a class
+            rather than individually; the per-block sha256 stays in the
+            artifact, so a change is still visible between collections.
+          owner: Web & Mobile
+
+        - match: sdiapi.com
+          justification: >-
+            Source Defense client-side script monitoring agent. Present in
+            order to satisfy 11.6.1; it is deliberately not SRI-pinned because
+            the vendor updates it without notice.
+          owner: Web & Mobile
+
+        # TODO Web & Mobile: the two below are third-party, unpinned, and on
+        # payment-adjacent hosts. Confirm they are still required and consider
+        # serving them first-party with SRI.
+        - match: ajax.aspnetcdn.com/ajax/jQuery
+          justification: >-
+            PENDING REVIEW. jQuery loaded from a third-party CDN with no
+            integrity attribute.
+          owner: Web & Mobile
+
+        - match: ajax.aspnetcdn.com/ajax/jquery.ui
+          justification: >-
+            PENDING REVIEW. jQuery UI loaded from a third-party CDN with no
+            integrity attribute.
+          owner: Web & Mobile
+
+    satisfies:
+      - control: PCI-6.4.3.b
+        evidence_type: inventory-records
+        note: >-
+          The assessor's ask is simply "provide inventory records that address
+          this testing procedure". This is that inventory, generated from what
+          the pages actually serve rather than maintained by hand. Eleven
+          screenshots in 2025.
+      - control: PCI-6.4.3.a
+        evidence_type: policies-and-procedures
+        note: >-
+          Partial. The ask opens "identify all payment page scripts that are
+          deployed that run in the consumers browsers" - that half is this.
+          The policies and procedures half is a document and stays one.
+    note: >-
+      Reads server-rendered HTML only. Scripts injected at runtime by other
+      JavaScript are invisible to an HTML parse and would need a browser
+      engine; the artifact records that limit rather than implying coverage it
+      does not have. Inline script bodies are hashed and measured, never
+      stored - a payment page inline block can carry keys and personal data.
+
+  # ---- Source Defense exports ----------------------------------------
+  #
+  # No API. The export flow is initiate in the console, wait for an email,
+  # follow a link back into the console to download - which cannot be scripted
+  # without scraping a mailbox and replaying an authenticated session. So the
+  # export stays manual and what gets automated is NOTICING IT WAS NOT DONE:
+  # max_age_days turns a forgotten quarter into a failing collector rather than
+  # a gap found during the assessment.
+
+  - id: source-defense-audit-log
+    name: Source Defense audit log
+    system: source-defense
+    kind: export
+    cadence: quarterly
+    module: ce.collectors.source_defense.AuditLogCollector
+    owner: Web & Mobile
+    config:
+      watch: ~/ce-exports/source-defense
+      pattern: "Logs*.csv"
+      max_age_days: 100
+      expect_sites:
+        - Example Org - Donate
+        - Air 1 - Donate
+        - My Account
+    satisfies:
+      - control: PCI-11.6.1.a
+        evidence_type: results-from-monitoring-activities
+        note: >-
+          The ask is "provide evidence of results from monitoring activities
+          which show the use of a change- and tamper-detection mechanism". The
+          acknowledgement rows are exactly that - the mechanism detected a
+          change of behaviour and a person dealt with it, with the old and new
+          state recorded either side. A configuration screenshot shows the
+          mechanism was set up; this shows it working.
+    note: >-
+      Fails when the export is stale, when a site the tool watches produced no
+      activity, or when the period contains no acknowledgements at all - a log
+      that records only console logins shows nobody reviewing anything. Actor
+      addresses are counted, never listed: the question is whether review
+      happens, not who to blame.
+
+  - id: source-defense-pci-reports
+    name: Source Defense PCI report bundle
+    system: source-defense
+    kind: export
+    cadence: quarterly
+    module: ce.collectors.source_defense_reports.PciReportBundleCollector
+    owner: Web & Mobile
+    config:
+      watch: ~/ce-exports/source-defense
+      pattern: "*pcireports*"
+      max_age_days: 100
+      # 11.6.1 says the mechanism must run "at least weekly". Seven days is
+      # that, stated as a number the collector can check, so a quarter where
+      # monitoring quietly stopped is found in the next export rather than
+      # during the assessment.
+      max_gap_days: 7
+      # Only production pages are evaluated. Stage sites are in the export and
+      # are recorded, but a Stage site cannot fail a production control.
+      payment_pages:
+        - (Prod)
+    satisfies:
+      - control: PCI-6.4.3.a
+        evidence_type: policies-and-procedures
+        note: >-
+          Covers the ask's first half - "identify all payment page scripts that
+          are deployed that run in the consumers browsers" - and carries the
+          written justification, its author and its date for each. The policies
+          and procedures half is a document and stays one.
+      - control: PCI-6.4.3.b
+        evidence_type: system-configurations
+        note: >-
+          "Provide system configuration evidence that address this testing
+          procedure." The Authorization report is that configuration: which
+          scripts are permitted on which payment page, and on whose authority.
+      - control: PCI-11.6.1.a
+        evidence_type: results-from-monitoring-activities
+        note: >-
+          The Integrity report is headed "Website integrity report as required
+          by PCI DSS 4.0.1 Section 11.6.1" by the vendor, and carries a rolling
+          year of snapshots with each integrity change and who acknowledged it.
+      - control: PCI-11.6.1.d
+        evidence_type: configuration-settings
+        note: >-
+          The Security-Headers report tracks each monitored header's last
+          authorised value against its current one, which is the header half of
+          the mechanism 11.6.1 describes.
+    note: >-
+      Four of the six testing procedures under 6.4.3 and 11.6.1. NOT covered,
+      and not claimed: 6.4.3.a's policies and procedures document, 11.6.1.b
+      which asks for a person who can demonstrate the settings, and 11.6.1.c's
+      targeted risk analysis. All three are human artifacts.
+
+      The export is manual because the console emails a link back to the
+      console, which cannot be scripted. What is automated is the reading - the
+      unauthorized scripts and the gaps in weekly monitoring that are easy to
+      miss across twenty-four CSVs by eye.

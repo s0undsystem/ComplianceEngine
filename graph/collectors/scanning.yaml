@@ -1,0 +1,72 @@
+# FILL IN: the asset group names (SITEA, Site A, Site C) are fictional
+# placeholders for your own scanner asset groups.
+# Collector definitions for vulnerability scanning evidence.
+#
+# WHAT to collect and WHICH controls it answers. Credentials never appear here -
+# they come from the environment. These files are compliance logic, so they live
+# in a reviewable diff: a change to what a collector claims is a change to your
+# coverage, and it should be approved like one.
+collectors:
+  - id: fortra-internal-scans
+    name: Fortra VM internal scans of the CDE
+    system: fortra-vm
+    kind: api
+    cadence: quarterly
+    module: ce.collectors.fortra.InternalScanCollector
+    owner: Cybersecurity
+    config:
+      # The CDE as Fortra defines it: the eight asset groups and tags behind
+      # the 2025 "CDE Inventory" report. Change here when scope changes.
+      asset_groups:
+        - "AG: SITEA - Internal - CDE"
+        - "AG: SITEA - Internal - PCI Thin Clients"
+        - "AG: Site A - Internal - CDE"
+        - "AG: Site C - Internal - CDE"
+        - "TAG: PCI"
+        - "TAG: PCI Desktop"
+        - "TAG: PCI Network"
+        - "TAG: PCI Server"
+      # Scan definitions that must complete every quarter. The groups above
+      # that are also scheduled scans; "Site A - Internal - CDE" and
+      # "PCI Desktop" hold no hosts and have no scan of their own.
+      scan_names:
+        - "AG: SITEA - Internal - CDE"
+        - "AG: SITEA - Internal - PCI Thin Clients"
+        - "AG: Site C - Internal - CDE"
+        - "TAG: PCI"
+        - "TAG: PCI Network"
+        - "TAG: PCI Server"
+      lookback_days: 92
+    satisfies:
+      - control: PCI-11.3.1.a
+        evidence_type: internal-scan-report
+        note: scans.csv is every completed CDE scan in the quarter; findings.csv the open results
+      - control: PCI-11.3.1.b
+        evidence_type: internal-scan-report
+        note: findings carry severity, first-seen and recurrence, which is the remediation and rescan trail
+      - control: PCI-11.3.1.c
+        evidence_type: scan-tool-configurations
+        note: scan_definitions holds policy, locations, authentication flags and next scheduled run
+      - control: PCI-11.3.1.1.a
+        evidence_type: internal-scan-report
+        note: the population of lower-ranked findings the targeted risk analysis governs; the analysis itself is a document
+      - control: PCI-11.3.1.2.a
+        evidence_type: scan-tool-configurations
+        note: is_os_auth_scan and credential validity per scan definition
+      - control: PCI-11.3.1.2.b
+        evidence_type: scan-results
+        note: assessed_os_auth per host in hosts.csv is the authenticated-scan result for the whole CDE
+      - control: PCI-11.3.1.3.a
+        evidence_type: internal-scan-reports
+        note: >-
+          The scan half. Rescans after significant change are the completed
+          scans dated after the change; the change records come from
+          ServiceNow and the join is done when that collector exists.
+    note: >-
+      Replaces the Weekly CDE Report PDF and CSV, the CDE Inventory export and
+      the Credential Debug report from 2025 with one quarterly snapshot from
+      the API, filtered server-side to the CDE asset groups. Fails only when a
+      CDE scan definition has not completed in the window, which is the
+      11.3.1 cadence itself. Not covered here: 11.3.1.2.c (the svcFortra
+      account is an AD question) and 11.3.1.2.d (the list of devices that
+      cannot be credential-scanned is a document).

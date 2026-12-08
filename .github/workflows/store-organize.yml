@@ -1,0 +1,95 @@
+# Maintain the evidence store from the only place that holds its credential.
+#
+#   reset=false (default)
+#       Reconcile the per-sub-requirement browse folders with the graph's
+#       current pointers. Runs after every stored collection too; this is for
+#       a backfill or a check by hand.
+#
+#   reset=true
+#       Start the store over. Deletes the engine's three folders in the
+#       landing zone (_Canonical, _Superseded, QSA Evidence), recreates the
+#       assessors' folder with its README, clears every pointer in the graph,
+#       seals an empty manifest and commits. Last year's archive is outside
+#       the landing zone and is never touched; deleted items sit in the site
+#       recycle bin for 93 days.
+#
+# Either way nothing changes unless confirm is true.
+name: store-organize
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Make the changes (false = list only)"
+        type: boolean
+        default: false
+      reset:
+        description: "Start the store over instead of reconciling it"
+        type: boolean
+        default: false
+
+permissions:
+  id-token: write
+  contents: write
+
+jobs:
+  organize:
+    runs-on: ubuntu-latest
+    environment: "*"
+    concurrency:
+      group: evidence-store
+      cancel-in-progress: false
+    env:
+      AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      SHAREPOINT_CLIENT_ID: ${{ vars.SHAREPOINT_CLIENT_ID }}
+      SHAREPOINT_SITE: ${{ vars.SHAREPOINT_SITE }}
+      SHAREPOINT_LIBRARY: ${{ vars.SHAREPOINT_LIBRARY }}
+      SHAREPOINT_ROOT: ${{ vars.SHAREPOINT_ROOT }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install pyyaml jsonschema certifi
+      - name: Reconcile
+        if: inputs.reset != true
+        run: |
+          args=(store-organize --show 400)
+          [ "${{ inputs.confirm }}" = "true" ] && args+=(--confirm)
+          python cli.py "${args[@]}"
+      - name: Reset
+        if: inputs.reset == true
+        run: |
+          set -o pipefail
+          args=(store-reset)
+          [ "${{ inputs.confirm }}" = "true" ] && args+=(--confirm)
+          python cli.py "${args[@]}" 2>&1 | tee run.txt
+      - name: Seal the empty manifest
+        if: inputs.reset == true && inputs.confirm == true
+        run: |
+          python cli.py seal 2>&1 | tee -a run.txt
+          python cli.py status --write | tee -a run.txt
+      - name: Commit the cleared graph and manifest
+        if: inputs.reset == true && inputs.confirm == true
+        run: |
+          git config user.name  "Compliance Engine"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add graph/ evidence-manifest.json status.json
+          if git diff --cached --quiet; then echo "nothing to commit"; exit 0; fi
+          git commit -m "reset evidence store $(date -u +%Y-%m-%d)
+
+          Every artifact filed in the landing zone was deleted by the
+          store-organize workflow (reset), run ${{ github.run_id }}, and every
+          pointer cleared, to start the 2026 evidence over. The manifests
+          sealed before this commit remain the record of what was filed."
+          git pull --rebase -q && git push
+      - name: Summarise
+        if: inputs.reset == true
+        run: |
+          {
+            echo "## Store reset $(date -u +%Y-%m-%dT%H:%MZ)  (${{ inputs.confirm == true && 'CONFIRMED' || 'dry run' }})"
+            echo; echo '```'; cat run.txt; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,84 @@
+# EXAMPLE FLOW. Every organisation, bank, processor, vendor, host, vault and
+# site named here is FICTIONAL (Example Org, Northfield Bank, Meridian Pay,
+# GiveFlow, MailHouse, CDE-HOST-nn). FILL IN your own channel, systems and
+# protections, then have the owning team review it.
+id: lockbox-northfield
+title: Credit card images from the external lockbox vendor (Northfield)
+channel: mail
+owner: Web & Mobile
+status: current
+reviewed_by: null
+reviewed_on: null
+basis: 2025 drawing "LockBox_CC_Images_Northfield.png", restated. Owner
+  to confirm nothing changed in 2026.
+nodes:
+- id: donor
+  label: Donor
+  kind: person
+  zone: Public
+  detail: mails a gift with a card number
+- id: northfield
+  label: Northfield lockbox
+  kind: sftp
+  zone: Third party
+  detail: Northfield Bank; scans mail, SFTP drop
+- id: lockbox_app
+  label: CDE-HOST-01 LockBox application
+  kind: server
+  zone: On-prem CDE
+  detail: Site C CDE, VLAN 100
+- id: keyvault
+  label: example-lockbox-kv
+  kind: vault
+  zone: Azure
+  detail: Azure Key Vault HSM, resource group rg-security
+- id: datavault
+  label: CDE-HOST-02 / CDE-HOST-03 DataVault
+  kind: db
+  zone: On-prem CDE
+  detail: SQL Server, credit card database
+steps:
+- from: donor
+  to: northfield
+  text: Donor addresses mail to Example Org or Example Brand to give by card. Mail is received by Northfield, which scans
+    it and encrypts the image file with Example Org's public key.
+  data:
+  - PAN
+  - expiry
+  - name
+  transit: paper, then PGP-encrypted ZIP
+- from: northfield
+  to: lockbox_app
+  text: LockBox retrieves the image file from Northfield over SFTP and decrypts it with Example Org's private key.
+  data:
+  - PAN
+  - expiry
+  - name
+  transit: SFTP (SSHv2, AES-CTR, HMAC-SHA2); payload PGP
+- from: lockbox_app
+  to: keyvault
+  text: LockBox creates a data encryption key (DEK), encrypts the card image bytes, then fetches the latest
+    key encrypting key (KEK) from the Key Vault HSM and wraps the DEK with it.
+  transit: TLS 1.2; keys only, no account data
+  both_ways: true
+- from: lockbox_app
+  to: datavault
+  text: LockBox saves the encrypted image, the wrapped DEK and the KEK version id to the credit card database.
+  data:
+  - PAN
+  - expiry
+  - name
+  transit: TLS 1.2
+at_rest:
+- node: lockbox_app
+  data:
+  - PAN
+  - expiry
+  - name
+  encryption: PGP while the file is on disk
+- node: datavault
+  data:
+  - PAN
+  - expiry
+  - name
+  encryption: AES-256 DEK per image; DEK wrapped by an AES-256 KEK held in the Key Vault HSM

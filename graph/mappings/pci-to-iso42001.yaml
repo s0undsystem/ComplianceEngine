@@ -1,0 +1,14 @@
+# Crosswalk edges: PCI DSS -> ISO/IEC 42001.
+#
+# Edges are DIRECTED: 'from' contributes to 'to'. Do not read one as its
+# converse - author the reverse edge explicitly if it is also true.
+#
+# SEED DATA - not QSA-reviewed. Replace with real crosswalk assertions.
+mappings:
+  - from: PCI-1.2.4
+    to: ISO42001-A.6.2.6
+    relation: partially-satisfies
+    source: Compliance Engine seed (placeholder, not QSA-reviewed)
+    note: >-
+      Network security control hygiene covers part of the AI infrastructure
+      security expectation, but not model or data-plane specific controls.

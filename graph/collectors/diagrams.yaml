@@ -1,0 +1,31 @@
+# Account data-flow diagrams - Requirement 1.2.4.
+#
+# The flows under dataflows/ are the facts: which systems account data
+# passes through, in what form, under what protection. The collector draws
+# them. A flow is evidence only once the team that runs the channel has put
+# their name and date on it (reviewed_by / reviewed_on in the file); until
+# then the drawing says DRAFT on its face and the run reads fail, because a
+# diagram GRC drew is not a diagram the owner confirmed.
+#
+# The Azure network diagram (azure-topology, in microsoft.yaml) is 1.2.3: it
+# is read from Resource Graph and shows what is connected. These are 1.2.4:
+# nothing in Azure can say which connection carries a PAN.
+collectors:
+
+  - id: account-data-flows
+    name: Account data-flow diagrams, drawn from declared flows
+    system: internal-apps
+    kind: attestation
+    cadence: annual
+    module: ce.collectors.dataflow.DataFlowCollector
+    owner: Web & Mobile
+    config:
+      directory: dataflows
+    satisfies:
+      - control: PCI-1.2.4.a
+        evidence_type: data-flow-diagram
+        note: >-
+          One drawing per channel with numbered steps, the account data on
+          each hop, and encryption in transit and at rest, plus the review
+          state. Retired flows stay in the set, marked retired with the date,
+          so the scope change is on the record.

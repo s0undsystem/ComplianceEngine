@@ -1,0 +1,355 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://ce.internal/schemas/control.schema.json",
+  "title": "Compliance Engine control node",
+  "description": "A control / sub-requirement / testing procedure. 'title' is OUR OWN short paraphrase - never verbatim licensed control text.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "framework",
+    "ref",
+    "title",
+    "kind"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Z0-9]+-[A-Za-z0-9._-]+$",
+      "description": "<FRAMEWORK>-<ref>, e.g. PCI-1.2.4.c"
+    },
+    "framework": {
+      "type": "string",
+      "enum": [
+        "PCI",
+        "ISO42001",
+        "ISO27001",
+        "SOC2",
+        "NIST-AI-RMF"
+      ]
+    },
+    "ref": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Reference as the framework numbers it, e.g. 1.2.4.c"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "description": "OUR paraphrase. Do not paste licensed text here."
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "requirement",
+        "sub-requirement",
+        "testing-procedure"
+      ]
+    },
+    "parent": {
+      "type": "string",
+      "pattern": "^[A-Z0-9]+-[A-Za-z0-9._-]+$",
+      "description": "id of the containing control. Must resolve to a known node."
+    },
+    "owner": {
+      "type": "string",
+      "description": "Accountable owner. Not the Asana assignee unless confirmed."
+    },
+    "source_url": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Link out to the licensed source or internal standard."
+    },
+    "evidence_types": {
+      "type": "array",
+      "description": "Kinds of artifact this procedure demands, as slugs derived from the QSA task's parenthetical. A procedure may demand several.",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+      }
+    },
+    "method": {
+      "type": "string",
+      "description": "How this procedure can be proven, and therefore whether a collector could ever satisfy it. 'observation' is never automatable.",
+      "enum": [
+        "technical-config",
+        "log-or-result",
+        "third-party-report",
+        "policy-document",
+        "observation",
+        "unclassified"
+      ]
+    },
+    "technology": {
+      "type": "array",
+      "description": "Control-category slugs named by the QSA text (nsc, ids-ips, fim, asv-scan, poi, hsm). NOT a product - it says what KIND of system holds the evidence, which is the bridge to 'sources'.",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+      }
+    },
+    "ask_flags": {
+      "type": "array",
+      "description": "Structural facts about what the assessor requires for this procedure - who picks the sample, how much history, whose sign-off. Derived from the assessor's guidance and expressed as our own vocabulary, never as their prose.",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+      }
+    },
+    "ask_count": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "How many discrete artifacts the assessor asks for on this procedure."
+    },
+    "sources": {
+      "type": "array",
+      "description": "Where the evidence for this control actually comes from. An ASSUMPTION until 'basis' says confirmed.",
+      "items": {
+        "$ref": "#/$defs/sourcePointer"
+      }
+    },
+    "attestation": {
+      "$ref": "#/$defs/attestation"
+    },
+    "external_ref": {
+      "$ref": "#/$defs/externalRef"
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/evidencePointer"
+      }
+    },
+    "applicability": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "justification"],
+      "description": "A scoping determination. Inherited by every descendant. 'not-applicable' takes effect on effective_from; before that date the control is assessed as usual and the UI shows the determination as planned.",
+      "properties": {
+        "status": {"type": "string", "enum": ["applicable", "not-applicable"]},
+        "effective_from": {"type": "string", "format": "date", "description": "Date the determination takes effect (e.g. a go-live). Absent means not yet scheduled."},
+        "justification": {"type": "string", "minLength": 1},
+        "basis": {"type": "string", "description": "The controlling guidance relied on."},
+        "evidence": {"type": "array", "items": {"type": "string"}, "description": "Collector ids whose artifacts support the determination."},
+        "decided_by": {"type": "string"},
+        "decided_on": {"type": "string", "format": "date"}
+      }
+    },
+    "obligations": {
+      "type": "array",
+      "description": "Shared responsibility. Each lane must supply current evidence before the control counts as collected; see ce.lanes. Absent means the control is not shared and any current pointer satisfies it.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["lane"],
+        "properties": {
+          "lane": {"type": "string", "minLength": 1, "description": "Team name, in the owner vocabulary of graph/systems."},
+          "systems": {"type": "array", "items": {"type": "string"}, "description": "System slugs whose evidence satisfies this lane."},
+          "evidence_type": {"type": "string"},
+          "basis": {"type": "string", "description": "Where the split came from, e.g. the 2025 board subtasks."}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "evidencePointer": {
+      "title": "Compliance Engine evidence pointer",
+      "description": "A POINTER to evidence held in its own system of record. Compliance Engine never stores the blob.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "collector",
+        "status",
+        "collected_at"
+      ],
+      "properties": {
+        "collector": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Name of the collector that produced this pointer, or 'manual'."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pass",
+            "fail",
+            "error",
+            "manual",
+            "not-collected"
+          ]
+        },
+        "collected_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO 8601 datetime the pointer was produced."
+        },
+        "uri": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Link to the evidence in its system of record. Never a blob."
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "Digest of the evidence artifact, for tamper-evidence without storing it."
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Size of the artifact in bytes. Cross-checks the digest: a matching size with a different hash is corruption, a different size is replacement."
+        },
+        "system": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Slug of the system the collector read (graph/systems). What lets a shared control tell which lane this evidence belongs to."
+        },
+        "lane": {
+          "type": "string",
+          "minLength": 1,
+          "description": "For a manual capture on a shared control: the team lane this evidence satisfies, when no system can say so."
+        },
+        "external_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Stable id of the artifact in its store - a SharePoint driveItem id, for example. Survives renames and moves, which a uri does not, so verification keeps working after somebody tidies a folder."
+        },
+        "detail": {
+          "type": "string",
+          "description": "Short human note from the collector."
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "After this instant the pointer is treated as stale (not-collected)."
+        },
+        "superseded_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Set when a later artifact from the same collector landed on this control. The pointer stays - the artifact is still evidence of its period and still verifiable - but it no longer counts toward the control's current status."
+        },
+        "superseded_by": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "sha256 of the artifact that superseded this one."
+        },
+        "envelope_external_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Store id of the envelope - the cover sheet carrying this artifact's digest, collector, and the controls it satisfies. An envelope is part of its payload's record, not evidence in its own right, which is why it rides on this pointer instead of having one."
+        },
+        "envelope_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "envelope_bytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "sourcePointer": {
+      "title": "Compliance Engine source pointer",
+      "description": "A claim that a named system holds the evidence for this control. 'basis' records HOW we know, so an inference is never mistaken for a fact.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "system",
+        "basis"
+      ],
+      "properties": {
+        "system": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "description": "Slug of a system defined under graph/systems/. Must resolve."
+        },
+        "basis": {
+          "type": "string",
+          "enum": [
+            "guidance-inferred",
+            "comment-mined",
+            "confirmed"
+          ],
+          "description": "guidance-inferred: derived from QSA guidance text. comment-mined: read out of an Asana thread. confirmed: a human signed off."
+        },
+        "confidence": {
+          "type": "string",
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ]
+        },
+        "detail": {
+          "type": "string",
+          "description": "Short note on what this system is expected to produce."
+        },
+        "seen_at": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Provenance for the claim - the Asana permalink or document it came from."
+        },
+        "collector": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Compliance Engine collector that automates this source, once one exists."
+        }
+      }
+    },
+    "attestation": {
+      "title": "Compliance Engine assessor attestation",
+      "description": "A human-owned record of an assessor's verdict. NEVER imported from Asana - status in the graph comes from collectors, and this is a separate claim about an assessment outcome.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "verdict"
+      ],
+      "properties": {
+        "verdict": {
+          "type": "string",
+          "enum": [
+            "accepted",
+            "rejected",
+            "pending",
+            "none"
+          ]
+        },
+        "assessor": {
+          "type": "string",
+          "minLength": 1
+        },
+        "assessed_on": {
+          "type": "string",
+          "minLength": 1,
+          "description": "ISO 8601 date the verdict was given."
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "externalRef": {
+      "title": "Compliance Engine external reference",
+      "description": "Identifiers this node came from, kept so a node can be traced back to the QSA workbook row and the Asana task without those systems' fields leaking into the graph.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "qsa_ids": {
+          "type": "array",
+          "description": "Id column value(s) from the QSA workbook. Several rows can feed one procedure.",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "asana_gids": {
+          "type": "array",
+          "description": "Asana task gid(s), once reconciled.",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

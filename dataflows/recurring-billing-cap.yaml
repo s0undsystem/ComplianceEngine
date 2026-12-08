@@ -1,0 +1,64 @@
+# EXAMPLE FLOW. Every organisation, bank, processor, vendor, host, vault and
+# site named here is FICTIONAL (Example Org, Northfield Bank, Meridian Pay,
+# GiveFlow, MailHouse, CDE-HOST-nn). FILL IN your own channel, systems and
+# protections, then have the owning team review it.
+id: recurring-billing-cap
+title: Recurring billing from the internal console application (CAP)
+channel: batch
+owner: Web & Mobile
+status: current
+reviewed_by: null
+reviewed_on: null
+basis: 2025 drawing "Recurring_CC_Billing.png", restated.
+nodes:
+- id: cap
+  label: CDE-HOST-01 CAP application
+  kind: server
+  zone: On-prem CDE
+  detail: credit card processing console
+- id: salesforce
+  label: Salesforce CRM
+  kind: saas
+  zone: Third party
+- id: processor_sftp
+  label: Meridian Pay SFTP
+  kind: sftp
+  zone: Third party
+- id: processor
+  label: Meridian Pay gateway
+  kind: gateway
+  zone: Third party
+steps:
+- from: cap
+  to: salesforce
+  text: CAP queries Salesforce for the donor profile ids due for recurring billing.
+  data:
+  - profile id
+  transit: TLS 1.2
+  both_ways: true
+- from: cap
+  to: processor_sftp
+  text: CAP writes the profile ids to a file, encrypts it with Meridian Pay's public key once every transaction
+    is listed, and sends it to Meridian Pay over SFTP.
+  data:
+  - profile id
+  transit: SFTP; payload PGP
+- from: processor_sftp
+  to: processor
+  text: Meridian Pay processes the file against the stored card profiles.
+  data:
+  - profile id
+  transit: within Meridian Pay
+- from: processor_sftp
+  to: cap
+  text: CAP downloads the response file, encrypted with Example Org's public key, decrypts it and records each
+    transaction result, then deletes the file from CDE-HOST-01.
+  data:
+  - profile id
+  - result
+  transit: SFTP; payload PGP
+at_rest:
+- node: cap
+  data:
+  - profile id
+  encryption: PGP while the batch file exists; deleted after processing. No PAN on the host for this flow

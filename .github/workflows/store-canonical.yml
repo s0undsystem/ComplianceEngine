@@ -1,0 +1,51 @@
+# One-time: move the canonical copy of every artifact out of the requirement
+# folders into _Canonical, repoint the graph's URIs, commit. After this the
+# requirement folders hold only the per-sub-requirement browse folders.
+name: store-canonical
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Move and repoint (false = list only)"
+        type: boolean
+        default: false
+
+permissions:
+  id-token: write
+  contents: write
+
+jobs:
+  canonical:
+    runs-on: ubuntu-latest
+    environment: "*"
+    concurrency:
+      group: evidence-store
+      cancel-in-progress: false
+    env:
+      AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      SHAREPOINT_CLIENT_ID: ${{ vars.SHAREPOINT_CLIENT_ID }}
+      SHAREPOINT_SITE: ${{ vars.SHAREPOINT_SITE }}
+      SHAREPOINT_LIBRARY: ${{ vars.SHAREPOINT_LIBRARY }}
+      SHAREPOINT_ROOT: ${{ vars.SHAREPOINT_ROOT }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install pyyaml jsonschema certifi
+      - name: Move
+        run: |
+          args=(store-canonical --show 400)
+          [ "${{ inputs.confirm }}" = "true" ] && args+=(--confirm)
+          python cli.py "${args[@]}"
+      - name: Seal and commit
+        if: inputs.confirm == true
+        run: |
+          python cli.py seal
+          git config user.name  "Compliance Engine"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add graph/pci-dss evidence-manifest.json
+          git diff --cached --quiet || git commit -m "store: canonical artifacts under _Canonical, pointer URIs repointed"
+          git push
