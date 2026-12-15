@@ -1,5 +1,5 @@
 {
-  "written_at": "2026-12-15T10:29:17Z",
+  "written_at": "2026-12-15T11:17:04Z",
   "store": {
     "kind": "sharepoint",
     "status": null,
@@ -12,6 +12,18 @@
   },
   "systems": [
     {
+      "system": "internal-apps",
+      "name": "In-house applications",
+      "collectors": 3,
+      "modes": [
+        "attestation",
+        "automated"
+      ],
+      "controls": 6,
+      "active": true,
+      "last_run": "2026-12-15T11:17:02Z"
+    },
+    {
       "system": "azure-monitor",
       "name": "Azure Log Analytics and Sentinel",
       "collectors": 1,
@@ -20,7 +32,7 @@
       ],
       "controls": 22,
       "active": false,
-      "last_run": null
+      "last_run": "2026-12-15T11:17:02Z"
     },
     {
       "system": "fortra-vm",
@@ -31,7 +43,7 @@
       ],
       "controls": 7,
       "active": false,
-      "last_run": null
+      "last_run": "2026-12-15T11:17:02Z"
     },
     {
       "system": "github",
@@ -42,19 +54,7 @@
       ],
       "controls": 5,
       "active": false,
-      "last_run": null
-    },
-    {
-      "system": "internal-apps",
-      "name": "In-house applications",
-      "collectors": 3,
-      "modes": [
-        "attestation",
-        "automated"
-      ],
-      "controls": 6,
-      "active": false,
-      "last_run": null
+      "last_run": "2026-12-15T11:17:02Z"
     },
     {
       "system": "azure",
@@ -65,7 +65,7 @@
       ],
       "controls": 40,
       "active": false,
-      "last_run": null
+      "last_run": "2026-12-15T11:17:02Z"
     },
     {
       "system": "microsoft-defender",
@@ -76,7 +76,7 @@
       ],
       "controls": 16,
       "active": false,
-      "last_run": null
+      "last_run": "2026-12-15T11:17:02Z"
     },
     {
       "system": "intune",
@@ -87,7 +87,7 @@
       ],
       "controls": 5,
       "active": false,
-      "last_run": null
+      "last_run": "2026-12-15T11:17:02Z"
     },
     {
       "system": "palo-alto-ngfw",
@@ -99,7 +99,7 @@
       ],
       "controls": 26,
       "active": false,
-      "last_run": null
+      "last_run": "2026-12-15T11:17:02Z"
     },
     {
       "system": "phishing-sim",
@@ -110,7 +110,7 @@
       ],
       "controls": 2,
       "active": false,
-      "last_run": null
+      "last_run": "2026-12-15T11:17:02Z"
     },
     {
       "system": "ssl-labs",
@@ -121,7 +121,7 @@
       ],
       "controls": 3,
       "active": false,
-      "last_run": null
+      "last_run": "2026-12-15T11:17:02Z"
     },
     {
       "system": "salesforce",
@@ -132,7 +132,7 @@
       ],
       "controls": 20,
       "active": false,
-      "last_run": null
+      "last_run": "2026-12-15T11:17:02Z"
     },
     {
       "system": "source-defense",
@@ -143,7 +143,7 @@
       ],
       "controls": 4,
       "active": false,
-      "last_run": null
+      "last_run": "2026-12-15T11:17:02Z"
     }
   ],
   "collectors": [
@@ -156,10 +156,10 @@
       "controls": [
         "PCI-1.2.4.a"
       ],
-      "last_status": null,
-      "last_run": null,
-      "last_detail": "",
-      "active": false
+      "last_status": "fail",
+      "last_run": "2026-12-15T11:17:02Z",
+      "last_detail": "7 flow(s) drawn (7 current, 0 retired); awaiting owner review: azure-apps-card-entry, lockbox-mailhouse, lockbox-northfield, recurring-billing-cap, salesforce-phone-new-card, salesforce-phone-saved-ca",
+      "active": true
     },
     {
       "id": "azure-resource-configuration",
@@ -183,9 +183,9 @@
         "PCI-6.4.2",
         "PCI-6.5.3.c"
       ],
-      "last_status": null,
-      "last_run": null,
-      "last_detail": "",
+      "last_status": "not-collected",
+      "last_run": "2026-12-15T11:17:02Z",
+      "last_detail": "Microsoft identity needs CE_GRAPH_CLIENT_ID and AZURE_TENANT_ID",
       "active": false
     },
     {
@@ -203,9 +203,9 @@
         "PCI-3.5.1.2.a",
         "PCI-3.5.1.c"
       ],
-      "last_status": null,
-      "last_run": null,
-      "last_detail": "",
+      "last_status": "not-collected",
+      "last_run": "2026-12-15T11:17:02Z",
+      "last_detail": "Microsoft identity needs CE_GRAPH_CLIENT_ID and AZURE_TENANT_ID",
       "active": false
     },
     {
@@ -217,9 +217,9 @@
       "controls": [
         "PCI-1.2.3.a"
       ],
-      "last_status": null,
-      "last_run": null,
-      "last_detail": "",
+      "last_status": "not-collected",
+      "last_run": "2026-12-15T11:17:02Z",
+      "last_detail": "Microsoft identity needs CE_GRAPH_CLIENT_ID and AZURE_TENANT_ID",
       "active": false
     },
     {
@@ -246,9 +246,9 @@
         "PCI-5.3.4",
         "PCI-5.3.5.a"
       ],
-      "last_status": null,
-      "last_run": null,
-      "last_detail": "",
+      "last_status": "not-collected",
+      "last_run": "2026-12-15T11:17:02Z",
+      "last_detail": "Microsoft identity needs CE_GRAPH_CLIENT_ID and AZURE_TENANT_ID",
       "active": false
     },
     {
@@ -264,9 +264,9 @@
         "PCI-8.4.3.a",
         "PCI-8.5.1.b"
       ],
-      "last_status": null,
-      "last_run": null,
-      "last_detail": "",
+      "last_status": "not-collected",
+      "last_run": "2026-12-15T11:17:02Z",
+      "last_detail": "Microsoft identity needs CE_GRAPH_CLIENT_ID and AZURE_TENANT_ID",
       "active": false
     },
     {
@@ -280,9 +280,9 @@
         "PCI-8.2.2.a",
         "PCI-8.2.6"
       ],
-      "last_status": null,
-      "last_run": null,
-      "last_detail": "",
+      "last_status": "not-collected",
+      "last_run": "2026-12-15T11:17:02Z",
+      "last_detail": "Microsoft identity needs CE_GRAPH_CLIENT_ID and AZURE_TENANT_ID",
       "active": false
     },
     {
@@ -298,9 +298,9 @@
         "PCI-7.3.2",
         "PCI-7.3.3"
       ],
-      "last_status": null,
-      "last_run": null,
-      "last_detail": "",
+      "last_status": "not-collected",
+      "last_run": "2026-12-15T11:17:02Z",
+      "last_detail": "Microsoft identity needs CE_GRAPH_CLIENT_ID and AZURE_TENANT_ID",
       "active": false
     },
     {
@@ -318,9 +318,9 @@
         "PCI-11.3.1.b",
         "PCI-11.3.1.c"
       ],
-      "last_status": null,
-      "last_run": null,
-      "last_detail": "",
+      "last_status": "not-collected",
+      "last_run": "2026-12-15T11:17:02Z",
+      "last_detail": "FORTRA_API_KEY not set; the read-only API key from Cybersecurity",
       "active": false
     },
     {
@@ -332,9 +332,9 @@
       "controls": [
         "PCI-6.2.3.1.b"
       ],
-      "last_status": null,
-      "last_run": null,
-      "last_detail": "",
+      "last_status": "not-collected",
+      "last_run": "2026-12-15T11:17:02Z",
+      "last_detail": "no GitHub credential. Set GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY for an App, or GITHUB_TOKEN for a personal token.",
       "active": false
     },
     {
@@ -346,9 +346,9 @@
       "controls": [
         "PCI-6.5.1.b"
       ],
-      "last_status": null,
-      "last_run": null,
-      "last_detail": "",
+      "last_status": "not-collected",
+      "last_run": "2026-12-15T11:17:02Z",
+      "last_detail": "no GitHub credential. Set GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY for an App, or GITHUB_TOKEN for a personal token.",
       "active": false
     },
     {
@@ -360,9 +360,9 @@
       "controls": [
         "PCI-6.3.2.a"
       ],
-      "last_status": null,
-      "last_run": null,
-      "last_detail": "",
+      "last_status": "not-collected",
+      "last_run": "2026-12-15T11:17:02Z",
+      "last_detail": "no GitHub credential. Set GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY for an App, or GITHUB_TOKEN for a personal token.",
       "active": false
     },
     {
@@ -374,9 +374,9 @@
       "controls": [
         "PCI-8.6.2.b"
       ],
-      "last_status": null,
-      "last_run": null,
-      "last_detail": "",
+      "last_status": "not-collected",
+      "last_run": "2026-12-15T11:17:02Z",
+      "last_detail": "no GitHub credential. Set GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY for an App, or GITHUB_TOKEN for a personal token.",
       "active": false
     },
     {
@@ -389,9 +389,9 @@
         "PCI-6.3.2.a",
         "PCI-6.3.2.b"
       ],
-      "last_status": null,
-      "last_run": null,
-      "last_detail": "",
+      "last_status": "not-collected",
+      "last_run": "2026-12-15T11:17:02Z",
+      "last_detail": "no GitHub credential. Set GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY for an App, or GITHUB_TOKEN for a personal token.",
       "active": false
     },
     {
@@ -407,9 +407,9 @@
         "PCI-5.3.3.c",
         "PCI-8.3.11.c"
       ],
-      "last_status": null,
-      "last_run": null,
-      "last_detail": "",
+      "last_status": "not-collected",
+      "last_run": "2026-12-15T11:17:02Z",
+      "last_detail": "Microsoft identity needs CE_GRAPH_CLIENT_ID and AZURE_TENANT_ID",
       "active": false
     },
     {
@@ -425,9 +425,9 @@
         "PCI-3.6.1.2.b",
         "PCI-4.2.1.1.b"
       ],
-      "last_status": null,
-      "last_run": null,
-      "last_detail": "",
+      "last_status": "not-collected",
+      "last_run": "2026-12-15T11:17:02Z",
+      "last_detail": "Microsoft identity needs CE_GRAPH_CLIENT_ID and AZURE_TENANT_ID",
       "active": false
     },
     {
@@ -440,9 +440,9 @@
         "PCI-12.6.3.1",
         "PCI-12.6.3.a"
       ],
-      "last_status": null,
-      "last_run": null,
-      "last_detail": "",
+      "last_status": "not-collected",
+      "last_run": "2026-12-15T11:17:02Z",
+      "last_detail": "Mimecast needs MIMECAST_CLIENT_ID and MIMECAST_CLIENT_SECRET",
       "active": false
     },
     {
@@ -457,9 +457,9 @@
         "PCI-1.3.2.b",
         "PCI-1.4.3"
       ],
-      "last_status": null,
-      "last_run": null,
-      "last_detail": "",
+      "last_status": "not-collected",
+      "last_run": "2026-12-15T11:17:02Z",
+      "last_detail": "nothing dropped yet - watch directory does not exist: /home/runner/ce-exports/palo-alto",
       "active": false
     },
     {
@@ -477,9 +477,9 @@
         "PCI-8.3.4.a",
         "PCI-8.3.4.b"
       ],
-      "last_status": null,
-      "last_run": null,
-      "last_detail": "",
+      "last_status": "not-collected",
+      "last_run": "2026-12-15T11:17:02Z",
+      "last_detail": "PANOS_USER / PANOS_PASSWORD not set; the read-only RADIUS admin the network team created",
       "active": false
     },
     {
@@ -493,9 +493,9 @@
         "PCI-11.5.1.a",
         "PCI-11.5.1.c"
       ],
-      "last_status": null,
-      "last_run": null,
-      "last_detail": "",
+      "last_status": "not-collected",
+      "last_run": "2026-12-15T11:17:02Z",
+      "last_detail": "PANOS_USER / PANOS_PASSWORD not set; the read-only RADIUS admin the network team created",
       "active": false
     },
     {
@@ -522,9 +522,9 @@
         "PCI-11.4.5.a",
         "PCI-11.5.1.b"
       ],
-      "last_status": null,
-      "last_run": null,
-      "last_detail": "",
+      "last_status": "not-collected",
+      "last_run": "2026-12-15T11:17:02Z",
+      "last_detail": "PANOS_USER / PANOS_PASSWORD not set; the read-only RADIUS admin the network team created",
       "active": false
     },
     {
@@ -537,10 +537,10 @@
         "PCI-6.4.3.a",
         "PCI-6.4.3.b"
       ],
-      "last_status": null,
-      "last_run": null,
-      "last_detail": "",
-      "active": false
+      "last_status": "fail",
+      "last_run": "2026-12-15T11:17:02Z",
+      "last_detail": "5 page(s) unreachable",
+      "active": true
     },
     {
       "id": "salesforce-access-model",
@@ -560,9 +560,9 @@
         "PCI-8.2.6",
         "PCI-8.6.1"
       ],
-      "last_status": null,
-      "last_run": null,
-      "last_detail": "",
+      "last_status": "not-collected",
+      "last_run": "2026-12-15T11:17:02Z",
+      "last_detail": "Salesforce identity needs SALESFORCE_CONSUMER_KEY, SALESFORCE_USERNAME",
       "active": false
     },
     {
@@ -582,9 +582,9 @@
         "PCI-8.3.9",
         "PCI-8.4.2.a"
       ],
-      "last_status": null,
-      "last_run": null,
-      "last_detail": "",
+      "last_status": "not-collected",
+      "last_run": "2026-12-15T11:17:02Z",
+      "last_detail": "Salesforce identity needs SALESFORCE_CONSUMER_KEY, SALESFORCE_USERNAME",
       "active": false
     },
     {
@@ -597,9 +597,9 @@
         "PCI-4.2.1.b",
         "PCI-4.2.1.c"
       ],
-      "last_status": null,
-      "last_run": null,
-      "last_detail": "",
+      "last_status": "not-collected",
+      "last_run": "2026-12-15T11:17:02Z",
+      "last_detail": "Salesforce identity needs SALESFORCE_CONSUMER_KEY, SALESFORCE_USERNAME",
       "active": false
     },
     {
@@ -612,9 +612,9 @@
         "PCI-8.2.4",
         "PCI-8.2.5.a"
       ],
-      "last_status": null,
-      "last_run": null,
-      "last_detail": "",
+      "last_status": "not-collected",
+      "last_run": "2026-12-15T11:17:02Z",
+      "last_detail": "Salesforce identity needs SALESFORCE_CONSUMER_KEY, SALESFORCE_USERNAME",
       "active": false
     },
     {
@@ -647,9 +647,9 @@
         "PCI-11.5.2.a",
         "PCI-11.5.2.b"
       ],
-      "last_status": null,
-      "last_run": null,
-      "last_detail": "",
+      "last_status": "not-collected",
+      "last_run": "2026-12-15T11:17:02Z",
+      "last_detail": "Microsoft identity needs CE_GRAPH_CLIENT_ID and AZURE_TENANT_ID",
       "active": false
     },
     {
@@ -661,9 +661,9 @@
       "controls": [
         "PCI-11.6.1.a"
       ],
-      "last_status": null,
-      "last_run": null,
-      "last_detail": "",
+      "last_status": "not-collected",
+      "last_run": "2026-12-15T11:17:02Z",
+      "last_detail": "nothing dropped yet - watch directory does not exist: /home/runner/ce-exports/source-defense",
       "active": false
     },
     {
@@ -678,9 +678,9 @@
         "PCI-6.4.3.a",
         "PCI-6.4.3.b"
       ],
-      "last_status": null,
-      "last_run": null,
-      "last_detail": "",
+      "last_status": "not-collected",
+      "last_run": "2026-12-15T11:17:02Z",
+      "last_detail": "nothing dropped yet - watch directory does not exist: /home/runner/ce-exports/source-defense",
       "active": false
     },
     {
@@ -694,9 +694,9 @@
         "PCI-4.2.1.b",
         "PCI-6.5.2"
       ],
-      "last_status": null,
-      "last_run": null,
-      "last_detail": "",
+      "last_status": "not-collected",
+      "last_run": "2026-12-15T11:17:02Z",
+      "last_detail": "SSLLABS_EMAIL is not set. SSL Labs API v4 needs a one-time registration; v3 was deprecated in 2023.",
       "active": false
     },
     {
