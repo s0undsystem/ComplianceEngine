@@ -1,0 +1,720 @@
+{
+  "written_at": "2026-12-15T10:29:17Z",
+  "store": {
+    "kind": "sharepoint",
+    "status": null,
+    "site": null,
+    "checked_at": null,
+    "auth_mode": null,
+    "verified_at": null,
+    "artifacts_checked": null,
+    "verdicts": null
+  },
+  "systems": [
+    {
+      "system": "azure-monitor",
+      "name": "Azure Log Analytics and Sentinel",
+      "collectors": 1,
+      "modes": [
+        "automated"
+      ],
+      "controls": 22,
+      "active": false,
+      "last_run": null
+    },
+    {
+      "system": "fortra-vm",
+      "name": "Fortra Vulnerability Management",
+      "collectors": 1,
+      "modes": [
+        "automated"
+      ],
+      "controls": 7,
+      "active": false,
+      "last_run": null
+    },
+    {
+      "system": "github",
+      "name": "GitHub",
+      "collectors": 5,
+      "modes": [
+        "automated"
+      ],
+      "controls": 5,
+      "active": false,
+      "last_run": null
+    },
+    {
+      "system": "internal-apps",
+      "name": "In-house applications",
+      "collectors": 3,
+      "modes": [
+        "attestation",
+        "automated"
+      ],
+      "controls": 6,
+      "active": false,
+      "last_run": null
+    },
+    {
+      "system": "azure",
+      "name": "Microsoft Azure",
+      "collectors": 7,
+      "modes": [
+        "automated"
+      ],
+      "controls": 40,
+      "active": false,
+      "last_run": null
+    },
+    {
+      "system": "microsoft-defender",
+      "name": "Microsoft Defender for Endpoint",
+      "collectors": 1,
+      "modes": [
+        "automated"
+      ],
+      "controls": 16,
+      "active": false,
+      "last_run": null
+    },
+    {
+      "system": "intune",
+      "name": "Microsoft Intune",
+      "collectors": 1,
+      "modes": [
+        "automated"
+      ],
+      "controls": 5,
+      "active": false,
+      "last_run": null
+    },
+    {
+      "system": "palo-alto-ngfw",
+      "name": "Palo Alto next-generation firewall",
+      "collectors": 4,
+      "modes": [
+        "automated",
+        "manual drop"
+      ],
+      "controls": 26,
+      "active": false,
+      "last_run": null
+    },
+    {
+      "system": "phishing-sim",
+      "name": "Phishing simulation platform",
+      "collectors": 1,
+      "modes": [
+        "automated"
+      ],
+      "controls": 2,
+      "active": false,
+      "last_run": null
+    },
+    {
+      "system": "ssl-labs",
+      "name": "Qualys SSL Labs",
+      "collectors": 1,
+      "modes": [
+        "automated"
+      ],
+      "controls": 3,
+      "active": false,
+      "last_run": null
+    },
+    {
+      "system": "salesforce",
+      "name": "Salesforce",
+      "collectors": 4,
+      "modes": [
+        "automated"
+      ],
+      "controls": 20,
+      "active": false,
+      "last_run": null
+    },
+    {
+      "system": "source-defense",
+      "name": "Source Defense",
+      "collectors": 2,
+      "modes": [
+        "manual drop"
+      ],
+      "controls": 4,
+      "active": false,
+      "last_run": null
+    }
+  ],
+  "collectors": [
+    {
+      "id": "account-data-flows",
+      "system": "internal-apps",
+      "system_name": "In-house applications",
+      "mode": "attestation",
+      "cadence": "annual",
+      "controls": [
+        "PCI-1.2.4.a"
+      ],
+      "last_status": null,
+      "last_run": null,
+      "last_detail": "",
+      "active": false
+    },
+    {
+      "id": "azure-resource-configuration",
+      "system": "azure",
+      "system_name": "Microsoft Azure",
+      "mode": "automated",
+      "cadence": "quarterly",
+      "controls": [
+        "PCI-1.2.1.a",
+        "PCI-1.2.1.b",
+        "PCI-1.2.6.a",
+        "PCI-1.2.6.b",
+        "PCI-1.2.8",
+        "PCI-1.3.1.a",
+        "PCI-1.3.1.b",
+        "PCI-1.3.2.a",
+        "PCI-1.3.2.b",
+        "PCI-1.4.1.a",
+        "PCI-1.4.2",
+        "PCI-4.2.1.b",
+        "PCI-6.4.2",
+        "PCI-6.5.3.c"
+      ],
+      "last_status": null,
+      "last_run": null,
+      "last_detail": "",
+      "active": false
+    },
+    {
+      "id": "azure-sql-data-protection",
+      "system": "azure",
+      "system_name": "Microsoft Azure",
+      "mode": "automated",
+      "cadence": "quarterly",
+      "controls": [
+        "PCI-10.2.1.1",
+        "PCI-3.3.1.a",
+        "PCI-3.3.2",
+        "PCI-3.3.3.b",
+        "PCI-3.4.1.b",
+        "PCI-3.5.1.2.a",
+        "PCI-3.5.1.c"
+      ],
+      "last_status": null,
+      "last_run": null,
+      "last_detail": "",
+      "active": false
+    },
+    {
+      "id": "azure-topology",
+      "system": "azure",
+      "system_name": "Microsoft Azure",
+      "mode": "automated",
+      "cadence": "quarterly",
+      "controls": [
+        "PCI-1.2.3.a"
+      ],
+      "last_status": null,
+      "last_run": null,
+      "last_detail": "",
+      "active": false
+    },
+    {
+      "id": "defender-endpoint-state",
+      "system": "microsoft-defender",
+      "system_name": "Microsoft Defender for Endpoint",
+      "mode": "automated",
+      "cadence": "quarterly",
+      "controls": [
+        "PCI-11.5.1.1.a",
+        "PCI-11.5.1.a",
+        "PCI-11.5.1.b",
+        "PCI-5.2.1.a",
+        "PCI-5.2.2",
+        "PCI-5.2.3.c",
+        "PCI-5.3.1.a",
+        "PCI-5.3.1.b",
+        "PCI-5.3.2.1.b",
+        "PCI-5.3.2.a",
+        "PCI-5.3.2.b",
+        "PCI-5.3.2.c",
+        "PCI-5.3.3.a",
+        "PCI-5.3.3.b",
+        "PCI-5.3.4",
+        "PCI-5.3.5.a"
+      ],
+      "last_status": null,
+      "last_run": null,
+      "last_detail": "",
+      "active": false
+    },
+    {
+      "id": "entra-access-controls",
+      "system": "azure",
+      "system_name": "Microsoft Azure",
+      "mode": "automated",
+      "cadence": "quarterly",
+      "controls": [
+        "PCI-8.3.11.c",
+        "PCI-8.4.1.a",
+        "PCI-8.4.2.a",
+        "PCI-8.4.3.a",
+        "PCI-8.5.1.b"
+      ],
+      "last_status": null,
+      "last_run": null,
+      "last_detail": "",
+      "active": false
+    },
+    {
+      "id": "entra-accounts",
+      "system": "azure",
+      "system_name": "Microsoft Azure",
+      "mode": "automated",
+      "cadence": "quarterly",
+      "controls": [
+        "PCI-8.2.1.b",
+        "PCI-8.2.2.a",
+        "PCI-8.2.6"
+      ],
+      "last_status": null,
+      "last_run": null,
+      "last_detail": "",
+      "active": false
+    },
+    {
+      "id": "entra-privileged-access",
+      "system": "azure",
+      "system_name": "Microsoft Azure",
+      "mode": "automated",
+      "cadence": "quarterly",
+      "controls": [
+        "PCI-7.2.1.b",
+        "PCI-7.2.2.b",
+        "PCI-7.3.1",
+        "PCI-7.3.2",
+        "PCI-7.3.3"
+      ],
+      "last_status": null,
+      "last_run": null,
+      "last_detail": "",
+      "active": false
+    },
+    {
+      "id": "fortra-internal-scans",
+      "system": "fortra-vm",
+      "system_name": "Fortra Vulnerability Management",
+      "mode": "automated",
+      "cadence": "quarterly",
+      "controls": [
+        "PCI-11.3.1.1.a",
+        "PCI-11.3.1.2.a",
+        "PCI-11.3.1.2.b",
+        "PCI-11.3.1.3.a",
+        "PCI-11.3.1.a",
+        "PCI-11.3.1.b",
+        "PCI-11.3.1.c"
+      ],
+      "last_status": null,
+      "last_run": null,
+      "last_detail": "",
+      "active": false
+    },
+    {
+      "id": "github-branch-protection",
+      "system": "github",
+      "system_name": "GitHub",
+      "mode": "automated",
+      "cadence": "quarterly",
+      "controls": [
+        "PCI-6.2.3.1.b"
+      ],
+      "last_status": null,
+      "last_run": null,
+      "last_detail": "",
+      "active": false
+    },
+    {
+      "id": "github-merged-changes",
+      "system": "github",
+      "system_name": "GitHub",
+      "mode": "automated",
+      "cadence": "quarterly",
+      "controls": [
+        "PCI-6.5.1.b"
+      ],
+      "last_status": null,
+      "last_run": null,
+      "last_detail": "",
+      "active": false
+    },
+    {
+      "id": "github-repository-security",
+      "system": "github",
+      "system_name": "GitHub",
+      "mode": "automated",
+      "cadence": "quarterly",
+      "controls": [
+        "PCI-6.3.2.a"
+      ],
+      "last_status": null,
+      "last_run": null,
+      "last_detail": "",
+      "active": false
+    },
+    {
+      "id": "github-secret-scanning",
+      "system": "github",
+      "system_name": "GitHub",
+      "mode": "automated",
+      "cadence": "quarterly",
+      "controls": [
+        "PCI-8.6.2.b"
+      ],
+      "last_status": null,
+      "last_run": null,
+      "last_detail": "",
+      "active": false
+    },
+    {
+      "id": "github-software-inventory",
+      "system": "github",
+      "system_name": "GitHub",
+      "mode": "automated",
+      "cadence": "quarterly",
+      "controls": [
+        "PCI-6.3.2.a",
+        "PCI-6.3.2.b"
+      ],
+      "last_status": null,
+      "last_run": null,
+      "last_detail": "",
+      "active": false
+    },
+    {
+      "id": "intune-configuration",
+      "system": "intune",
+      "system_name": "Microsoft Intune",
+      "mode": "automated",
+      "cadence": "quarterly",
+      "controls": [
+        "PCI-1.5.1.b",
+        "PCI-2.2.1.a",
+        "PCI-2.2.6.a",
+        "PCI-5.3.3.c",
+        "PCI-8.3.11.c"
+      ],
+      "last_status": null,
+      "last_run": null,
+      "last_detail": "",
+      "active": false
+    },
+    {
+      "id": "keyvault-keys",
+      "system": "azure",
+      "system_name": "Microsoft Azure",
+      "mode": "automated",
+      "cadence": "quarterly",
+      "controls": [
+        "PCI-3.5.1.a",
+        "PCI-3.5.1.b",
+        "PCI-3.6.1.1",
+        "PCI-3.6.1.2.b",
+        "PCI-4.2.1.1.b"
+      ],
+      "last_status": null,
+      "last_run": null,
+      "last_detail": "",
+      "active": false
+    },
+    {
+      "id": "mimecast-phishing-simulations",
+      "system": "phishing-sim",
+      "system_name": "Phishing simulation platform",
+      "mode": "automated",
+      "cadence": "quarterly",
+      "controls": [
+        "PCI-12.6.3.1",
+        "PCI-12.6.3.a"
+      ],
+      "last_status": null,
+      "last_run": null,
+      "last_detail": "",
+      "active": false
+    },
+    {
+      "id": "palo-alto-ruleset-export",
+      "system": "palo-alto-ngfw",
+      "system_name": "Palo Alto next-generation firewall",
+      "mode": "manual drop",
+      "cadence": "quarterly",
+      "controls": [
+        "PCI-1.2.1.b",
+        "PCI-1.3.1.b",
+        "PCI-1.3.2.b",
+        "PCI-1.4.3"
+      ],
+      "last_status": null,
+      "last_run": null,
+      "last_detail": "",
+      "active": false
+    },
+    {
+      "id": "panos-administration",
+      "system": "palo-alto-ngfw",
+      "system_name": "Palo Alto next-generation firewall",
+      "mode": "automated",
+      "cadence": "quarterly",
+      "controls": [
+        "PCI-1.2.8",
+        "PCI-2.2.7.b",
+        "PCI-7.3.1",
+        "PCI-7.3.2",
+        "PCI-8.2.8",
+        "PCI-8.3.4.a",
+        "PCI-8.3.4.b"
+      ],
+      "last_status": null,
+      "last_run": null,
+      "last_detail": "",
+      "active": false
+    },
+    {
+      "id": "panos-network-protection",
+      "system": "palo-alto-ngfw",
+      "system_name": "Palo Alto next-generation firewall",
+      "mode": "automated",
+      "cadence": "quarterly",
+      "controls": [
+        "PCI-1.4.3",
+        "PCI-11.5.1.a",
+        "PCI-11.5.1.c"
+      ],
+      "last_status": null,
+      "last_run": null,
+      "last_detail": "",
+      "active": false
+    },
+    {
+      "id": "panos-security-policy",
+      "system": "palo-alto-ngfw",
+      "system_name": "Palo Alto next-generation firewall",
+      "mode": "automated",
+      "cadence": "quarterly",
+      "controls": [
+        "PCI-1.2.1.a",
+        "PCI-1.2.1.b",
+        "PCI-1.2.5.a",
+        "PCI-1.2.5.b",
+        "PCI-1.2.6.a",
+        "PCI-1.2.6.b",
+        "PCI-1.3.1.a",
+        "PCI-1.3.1.b",
+        "PCI-1.3.2.a",
+        "PCI-1.3.2.b",
+        "PCI-1.4.1.a",
+        "PCI-1.4.2",
+        "PCI-1.4.4.b",
+        "PCI-1.4.5.a",
+        "PCI-11.4.5.a",
+        "PCI-11.5.1.b"
+      ],
+      "last_status": null,
+      "last_run": null,
+      "last_detail": "",
+      "active": false
+    },
+    {
+      "id": "payment-page-scripts",
+      "system": "internal-apps",
+      "system_name": "In-house applications",
+      "mode": "automated",
+      "cadence": "quarterly",
+      "controls": [
+        "PCI-6.4.3.a",
+        "PCI-6.4.3.b"
+      ],
+      "last_status": null,
+      "last_run": null,
+      "last_detail": "",
+      "active": false
+    },
+    {
+      "id": "salesforce-access-model",
+      "system": "salesforce",
+      "system_name": "Salesforce",
+      "mode": "automated",
+      "cadence": "quarterly",
+      "controls": [
+        "PCI-7.2.1.b",
+        "PCI-7.2.2.b",
+        "PCI-7.2.3.b",
+        "PCI-7.3.1",
+        "PCI-7.3.2",
+        "PCI-7.3.3",
+        "PCI-8.2.1.b",
+        "PCI-8.2.5.a",
+        "PCI-8.2.6",
+        "PCI-8.6.1"
+      ],
+      "last_status": null,
+      "last_run": null,
+      "last_detail": "",
+      "active": false
+    },
+    {
+      "id": "salesforce-security-settings",
+      "system": "salesforce",
+      "system_name": "Salesforce",
+      "mode": "automated",
+      "cadence": "quarterly",
+      "controls": [
+        "PCI-4.2.1.b",
+        "PCI-7.3.3",
+        "PCI-8.2.8",
+        "PCI-8.3.4.a",
+        "PCI-8.3.4.b",
+        "PCI-8.3.6",
+        "PCI-8.3.7",
+        "PCI-8.3.9",
+        "PCI-8.4.2.a"
+      ],
+      "last_status": null,
+      "last_run": null,
+      "last_detail": "",
+      "active": false
+    },
+    {
+      "id": "salesforce-sessions",
+      "system": "salesforce",
+      "system_name": "Salesforce",
+      "mode": "automated",
+      "cadence": "quarterly",
+      "controls": [
+        "PCI-4.2.1.b",
+        "PCI-4.2.1.c"
+      ],
+      "last_status": null,
+      "last_run": null,
+      "last_detail": "",
+      "active": false
+    },
+    {
+      "id": "salesforce-setup-audit",
+      "system": "salesforce",
+      "system_name": "Salesforce",
+      "mode": "automated",
+      "cadence": "quarterly",
+      "controls": [
+        "PCI-8.2.4",
+        "PCI-8.2.5.a"
+      ],
+      "last_status": null,
+      "last_run": null,
+      "last_detail": "",
+      "active": false
+    },
+    {
+      "id": "sentinel-monitoring",
+      "system": "azure-monitor",
+      "system_name": "Azure Log Analytics and Sentinel",
+      "mode": "automated",
+      "cadence": "quarterly",
+      "controls": [
+        "PCI-10.2.1.1",
+        "PCI-10.2.1.2",
+        "PCI-10.2.1.3",
+        "PCI-10.2.1.4",
+        "PCI-10.2.1.5",
+        "PCI-10.2.1.6",
+        "PCI-10.2.1.7",
+        "PCI-10.2.2",
+        "PCI-10.3.1",
+        "PCI-10.3.2",
+        "PCI-10.3.3",
+        "PCI-10.3.4",
+        "PCI-10.4.1.1",
+        "PCI-10.4.2.1.a",
+        "PCI-10.4.2.1.b",
+        "PCI-10.4.2.b",
+        "PCI-10.5.1.a",
+        "PCI-10.5.1.b",
+        "PCI-10.6.3.a",
+        "PCI-11.5.1.c",
+        "PCI-11.5.2.a",
+        "PCI-11.5.2.b"
+      ],
+      "last_status": null,
+      "last_run": null,
+      "last_detail": "",
+      "active": false
+    },
+    {
+      "id": "source-defense-audit-log",
+      "system": "source-defense",
+      "system_name": "Source Defense",
+      "mode": "manual drop",
+      "cadence": "quarterly",
+      "controls": [
+        "PCI-11.6.1.a"
+      ],
+      "last_status": null,
+      "last_run": null,
+      "last_detail": "",
+      "active": false
+    },
+    {
+      "id": "source-defense-pci-reports",
+      "system": "source-defense",
+      "system_name": "Source Defense",
+      "mode": "manual drop",
+      "cadence": "quarterly",
+      "controls": [
+        "PCI-11.6.1.a",
+        "PCI-11.6.1.d",
+        "PCI-6.4.3.a",
+        "PCI-6.4.3.b"
+      ],
+      "last_status": null,
+      "last_run": null,
+      "last_detail": "",
+      "active": false
+    },
+    {
+      "id": "ssl-labs-public-endpoints",
+      "system": "ssl-labs",
+      "system_name": "Qualys SSL Labs",
+      "mode": "automated",
+      "cadence": "quarterly",
+      "controls": [
+        "PCI-4.2.1.1.b",
+        "PCI-4.2.1.b",
+        "PCI-6.5.2"
+      ],
+      "last_status": null,
+      "last_run": null,
+      "last_detail": "",
+      "active": false
+    },
+    {
+      "id": "web-redirect-to-giveflow",
+      "system": "internal-apps",
+      "system_name": "In-house applications",
+      "mode": "automated",
+      "cadence": "quarterly",
+      "controls": [
+        "PCI-11.5.2.b",
+        "PCI-11.6.1.a",
+        "PCI-11.6.1.d",
+        "PCI-6.4.3.b"
+      ],
+      "last_status": null,
+      "last_run": null,
+      "last_detail": "",
+      "active": false
+    }
+  ]
+}
